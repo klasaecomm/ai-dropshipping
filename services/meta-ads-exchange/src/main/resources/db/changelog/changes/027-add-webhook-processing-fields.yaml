@@ -1,0 +1,47 @@
+databaseChangeLog:
+  - changeSet:
+      id: 027-add-webhook-processing-fields
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_webhook_events
+            columns:
+              - column:
+                  name: processing_status
+                  type: varchar(50)
+                  defaultValue: SKIPPED
+                  constraints:
+                    nullable: false
+              - column:
+                  name: processing_attempts
+                  type: int
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: next_processing_at
+                  type: timestamp with time zone
+              - column:
+                  name: last_processed_at
+                  type: timestamp with time zone
+              - column:
+                  name: processing_error
+                  type: varchar(4000)
+        - sql:
+            splitStatements: false
+            sql: |
+              update meta_webhook_events
+              set processing_status = 'PENDING'
+              where verification_status in ('RECEIVED', 'VERIFIED');
+        - createIndex:
+            tableName: meta_webhook_events
+            indexName: idx_meta_webhook_due_processing
+            columns:
+              - column:
+                  name: processing_status
+              - column:
+                  name: next_processing_at
+              - column:
+                  name: processing_attempts
+              - column:
+                  name: received_at

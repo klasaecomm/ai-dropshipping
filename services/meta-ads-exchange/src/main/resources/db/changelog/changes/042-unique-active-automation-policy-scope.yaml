@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - changeSet:
+      id: 042-unique-active-automation-policy-scope
+      author: codex
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              update automation_policies
+              set enabled = false,
+                  updated_at = now()
+              where id in (
+                  select id
+                  from (
+                      select id,
+                             row_number() over (
+                                 partition by owner_user_id, meta_account_id, policy_scope, coalesce(scope_value, '')
+                                 order by updated_at desc, created_at desc, id desc
+                             ) as rn
+                      from automation_policies
+                      where enabled = true
+                        and deleted_at is null
+                  ) ranked
+                  where rn > 1
+              );
+
+              create unique index if not exists uk_automation_policy_active_scope
+              on automation_policies (
+                  owner_user_id,
+                  meta_account_id,
+                  policy_scope,
+                  coalesce(scope_value, '')
+              )
+              where enabled = true
+                and deleted_at is null;

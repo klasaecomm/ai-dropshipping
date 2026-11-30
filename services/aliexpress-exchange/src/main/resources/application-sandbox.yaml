@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:aliexpress_exchange_sandbox;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+aliexpress:
+  sandbox:
+    order-id-prefix: SANDBOX-AE
+    tracking-prefix: LP-SANDBOX
+    initial-order-status: WAIT_SELLER_SEND_GOODS
+    initial-tracking-status: ACCEPTED_BY_CARRIER

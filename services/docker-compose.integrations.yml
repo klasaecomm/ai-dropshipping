@@ -1,0 +1,214 @@
+# AliExpress and Meta integrations for the panel: bff-ai-marketing, meta-ads-exchange, aliexpress-exchange.
+# Optional add-on to the root docker-compose.yml. Run from the repository root:
+#
+#   docker compose -f docker-compose.yml -f services/docker-compose.integrations.yml up -d --build
+#   docker compose -f docker-compose.yml -f services/docker-compose.integrations.yml --profile aliexpress up -d --build
+#
+# Paths below are relative to the repository root (the directory of the first -f file).
+# aliexpress-exchange is behind the "aliexpress" profile because it does not compile without the AliExpress
+# Open Platform SDK jar (services/aliexpress-exchange/libs/README.md). Variables: services/README.md.
+
+services:
+  panel:
+    environment:
+      ALIEXPRESS_BFF_URL: http://bff-ai-marketing:8082
+      ALIEXPRESS_BFF_AUTH_TOKEN: ${BFF_AUTH_TOKEN:?set BFF_AUTH_TOKEN in .env}
+      META_BFF_URL: http://bff-ai-marketing:8082
+      META_BFF_AUTH_TOKEN: ${BFF_AUTH_TOKEN:?set BFF_AUTH_TOKEN in .env}
+      # meta-ads-exchange downloads library creatives from http://panel:8080/api/meta/creative-source.
+      INTERNAL_HOST_SUFFIX: panel
+      META_CREATIVE_SOURCE_KEY: ${META_CREATIVE_SOURCE_KEY:?set META_CREATIVE_SOURCE_KEY (32+ characters) in .env}
+      META_ACCOUNT_ID: ${META_ACCOUNT_ID:-}
+
+  bff-ai-marketing:
+    build:
+      context: ./services/bff-ai-marketing
+    image: ai-dropshipping-bff-ai-marketing:local
+    environment:
+      SERVER_PORT: "8082"
+      DB_URL: jdbc:postgresql://bff-db:5432/bff_ai_marketing
+      DB_DRIVER: org.postgresql.Driver
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh first}
+      # Service-token mode: requests with this bearer token are authenticated without an identity provider.
+      APP_SECURITY_MOCK_TOKEN_ENABLED: "true"
+      APP_SECURITY_MOCK_TOKEN_TOKEN: ${BFF_AUTH_TOKEN:?set BFF_AUTH_TOKEN in .env}
+      APP_SECURITY_MOCK_TOKEN_USER_ID: panel
+      APP_SECURITY_MOCK_TOKEN_ROLES: META_ADS_ADMIN,META_ADS_BUYER,META_ADS_VIEWER,META_ADS_SYSTEM
+      META_ADS_EXCHANGE_BASE_URL: http://meta-ads-exchange:8080
+      META_ADS_EXCHANGE_SERVICE_TOKEN: ${META_ADS_EXCHANGE_SERVICE_TOKEN:?set META_ADS_EXCHANGE_SERVICE_TOKEN in .env}
+      ALIEXPRESS_EXCHANGE_BASE_URL: http://aliexpress-exchange:8080
+      ALIEXPRESS_EXCHANGE_SERVICE_TOKEN: ${ALIEXPRESS_EXCHANGE_SERVICE_TOKEN:?set ALIEXPRESS_EXCHANGE_SERVICE_TOKEN in .env}
+      ALIEXPRESS_ORDER_CACHE_TTL: PT5M
+      # The Polish address cache is a separate service that is not part of this repository.
+      ADDRESS_CACHE_ENABLED: "false"
+      JAVA_OPTS: -XX:MaxRAMPercentage=75
+    depends_on:
+      bff-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  bff-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: bff_ai_marketing
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh first}
+    volumes:
+      - bff-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bff_ai_marketing"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  meta-ads-exchange:
+    build:
+      context: ./services/meta-ads-exchange
+    image: ai-dropshipping-meta-ads-exchange:local
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://meta-db:5432/meta-ads
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh first}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: meta-ads
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+      # Service-token mode (same value as META_ADS_EXCHANGE_SERVICE_TOKEN of the BFF). The issuer is never contacted
+      # in this mode, but Spring needs a syntactically valid value.
+      APP_SECURITY_MOCK_TOKEN_ENABLED: "true"
+      APP_SECURITY_MOCK_TOKEN_TOKEN: ${META_ADS_EXCHANGE_SERVICE_TOKEN:?set META_ADS_EXCHANGE_SERVICE_TOKEN in .env}
+      APP_SECURITY_MOCK_TOKEN_USER_ID: panel
+      KEYCLOAK_ISSUER_URI: http://localhost/realms/unused
+      META_TOKEN_ENCRYPTION_KEY: ${META_TOKEN_ENCRYPTION_KEY:?set META_TOKEN_ENCRYPTION_KEY (openssl rand -base64 32) in .env}
+      META_APP_ID: ${META_APP_ID:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_APP_SECRET_PROOF_ENABLED: ${META_APP_SECRET_PROOF_ENABLED:-false}
+      META_API_WRITE_ENABLED: ${META_API_WRITE_ENABLED:-false}
+      META_ACCOUNT_HEALTH_CHECK_ENABLED: "false"
+      META_CAMPAIGN_REFRESH_ENABLED: "true"
+      META_CAMPAIGN_REFRESH_DELAY_MS: "300000"
+      META_RATE_LIMIT_PERMITS_PER_MINUTE: "30"
+      META_RATE_LIMIT_BURST: "10"
+      APP_CREATIVE_SOURCE_URL: http://panel:8080/api/meta/creative-source
+      # Root key of the creative source credential; the panel holds the same value as META_CREATIVE_SOURCE_KEY.
+      META_QUALITY_SOURCE_KEY: ${META_CREATIVE_SOURCE_KEY:?set META_CREATIVE_SOURCE_KEY (32+ characters) in .env}
+      APP_STORAGE_ENDPOINT: http://minio:9000
+      APP_STORAGE_ACCESS_KEY: meta-ads
+      APP_STORAGE_SECRET_KEY: ${META_STORAGE_SECRET_KEY:?set META_STORAGE_SECRET_KEY (8+ characters) in .env}
+      APP_STORAGE_BUCKET: meta-creatives
+      MANAGEMENT_TRACING_ENABLED: "false"
+      JAVA_OPTS: -XX:MaxRAMPercentage=75
+    depends_on:
+      meta-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  meta-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: meta-ads
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh first}
+    volumes:
+      - meta-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d meta-ads"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4.1-management
+    environment:
+      RABBITMQ_DEFAULT_USER: meta-ads
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+      RABBITMQ_DEFAULT_VHOST: /
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: meta-ads
+      MINIO_ROOT_PASSWORD: ${META_STORAGE_SECRET_KEY:?set META_STORAGE_SECRET_KEY (8+ characters) in .env}
+    volumes:
+      - minio-data:/data
+    restart: unless-stopped
+
+  minio-init:
+    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    depends_on:
+      - minio
+    environment:
+      MINIO_ROOT_PASSWORD: ${META_STORAGE_SECRET_KEY:?set META_STORAGE_SECRET_KEY (8+ characters) in .env}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until mc alias set local http://minio:9000 meta-ads "$$MINIO_ROOT_PASSWORD"; do sleep 2; done
+        mc mb --ignore-existing local/meta-creatives
+
+  aliexpress-exchange:
+    profiles: ["aliexpress"]
+    build:
+      context: ./services/aliexpress-exchange
+    image: ai-dropshipping-aliexpress-exchange:local
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://aliexpress-db:5432/aliexpress_exchange
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh first}
+      ALIEXPRESS_EXCHANGE_SERVICE_TOKEN: ${ALIEXPRESS_EXCHANGE_SERVICE_TOKEN:?set ALIEXPRESS_EXCHANGE_SERVICE_TOKEN in .env}
+      ALIEXPRESS_APP_KEY: ${ALIEXPRESS_APP_KEY:-}
+      ALIEXPRESS_APP_SECRET: ${ALIEXPRESS_APP_SECRET:-}
+      # Public HTTPS address of /api/aliexpress/oauth/callback, registered in the AliExpress app console.
+      ALIEXPRESS_OAUTH_CALLBACK_URL: ${ALIEXPRESS_OAUTH_CALLBACK_URL:-http://localhost:8083/api/aliexpress/oauth/callback}
+      ALIEXPRESS_TRY_TO_PAY_ENABLED: ${ALIEXPRESS_TRY_TO_PAY_ENABLED:-false}
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+      JAVA_OPTS: -XX:MaxRAMPercentage=60
+    ports:
+      # Only the OAuth callback needs to be reachable from outside (put a HTTPS tunnel or proxy in front of it).
+      - "${ALIEXPRESS_EXCHANGE_PORT:-8083}:8080"
+    depends_on:
+      aliexpress-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  aliexpress-db:
+    profiles: ["aliexpress"]
+    image: postgres:18
+    environment:
+      POSTGRES_DB: aliexpress_exchange
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh first}
+    volumes:
+      - aliexpress-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d aliexpress_exchange"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  bff-db-data:
+  meta-db-data:
+  rabbitmq-data:
+  minio-data:
+  aliexpress-db-data:

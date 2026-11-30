@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: 026-add-conversions-retry-fields
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_conversions_events
+            columns:
+              - column:
+                  name: retry_attempts
+                  type: int
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: next_retry_at
+                  type: timestamp
+              - column:
+                  name: last_retry_at
+                  type: timestamp
+              - column:
+                  name: retry_message
+                  type: varchar(4000)
+        - createIndex:
+            tableName: meta_conversions_events
+            indexName: idx_meta_conversions_due_retry
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: next_retry_at
+              - column:
+                  name: retry_attempts

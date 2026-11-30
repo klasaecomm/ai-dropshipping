@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: 018-add-pending-recommendation-unique-index
+      author: codex
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              create unique index if not exists uk_pending_recommendation_snapshot_action
+              on automation_recommendations (
+                  owner_user_id,
+                  meta_account_id,
+                  quality_snapshot_id,
+                  action
+              )
+              where status = 'PENDING_APPROVAL'
+                and quality_snapshot_id is not null;

@@ -1,0 +1,81 @@
+databaseChangeLog:
+  - changeSet:
+      id: 022-create-meta-instant-experiences
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_instant_experiences
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: page_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_canvas_id
+                  type: varchar(255)
+              - column:
+                  name: name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: background_color
+                  type: varchar(100)
+              - column:
+                  name: published
+                  type: boolean
+              - column:
+                  name: hidden
+                  type: boolean
+              - column:
+                  name: element_ids_json
+                  type: varchar(4000)
+              - column:
+                  name: status
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_payload
+                  type: varchar(20000)
+              - column:
+                  name: response_payload
+                  type: varchar(20000)
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_instant_experiences
+            indexName: idx_meta_instant_experiences_owner_account
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id

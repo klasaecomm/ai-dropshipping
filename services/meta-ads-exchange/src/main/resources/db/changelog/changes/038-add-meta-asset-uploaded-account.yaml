@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 038-add-meta-asset-uploaded-account
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_assets
+            columns:
+              - column:
+                  name: uploaded_meta_account_id
+                  type: varchar(64)
+

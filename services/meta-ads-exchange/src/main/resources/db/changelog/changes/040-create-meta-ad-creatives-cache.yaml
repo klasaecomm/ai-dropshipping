@@ -1,0 +1,89 @@
+databaseChangeLog:
+  - changeSet:
+      id: 040-create-meta-ad-creatives-cache
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_ad_creatives_cache
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: ad_account_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_creative_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: page_id
+                  type: varchar(255)
+              - column:
+                  name: page_name
+                  type: varchar(255)
+              - column:
+                  name: format
+                  type: varchar(255)
+              - column:
+                  name: headline
+                  type: varchar(255)
+              - column:
+                  name: primary_text
+                  type: varchar(1000)
+              - column:
+                  name: description
+                  type: varchar(1000)
+              - column:
+                  name: cta
+                  type: varchar(255)
+              - column:
+                  name: landing_url
+                  type: varchar(2000)
+              - column:
+                  name: image_url
+                  type: varchar(2000)
+              - column:
+                  name: thumbnail_url
+                  type: varchar(2000)
+              - column:
+                  name: video_id
+                  type: varchar(255)
+              - column:
+                  name: object_story_id
+                  type: varchar(255)
+              - column:
+                  name: effective_object_story_id
+                  type: varchar(255)
+              - column:
+                  name: preview_shareable_link
+                  type: varchar(2000)
+              - column:
+                  name: object_story_spec_json
+                  type: varchar(8000)
+              - column:
+                  name: first_seen_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_synced_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: meta_ad_creatives_cache
+            columnNames: ad_account_id, meta_creative_id
+            constraintName: uk_meta_ad_creatives_cache_account_creative
+        - createIndex:
+            tableName: meta_ad_creatives_cache
+            indexName: idx_meta_ad_creatives_cache_account
+            columns:
+              - column:
+                  name: ad_account_id

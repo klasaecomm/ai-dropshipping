@@ -1,0 +1,114 @@
+databaseChangeLog:
+  - changeSet:
+      id: 031-create-product-feed-upload-audit
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_product_feed_uploads
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: catalog_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: product_feed_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_catalog_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_product_feed_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_upload_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: upload_status
+                  type: varchar(255)
+              - column:
+                  name: rows_received
+                  type: bigint
+              - column:
+                  name: rows_processed
+                  type: bigint
+              - column:
+                  name: rows_invalid
+                  type: bigint
+              - column:
+                  name: items_inserted
+                  type: bigint
+              - column:
+                  name: items_updated
+                  type: bigint
+              - column:
+                  name: items_deleted
+                  type: bigint
+              - column:
+                  name: started_at_text
+                  type: varchar(255)
+              - column:
+                  name: ended_at_text
+                  type: varchar(255)
+              - column:
+                  name: status
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: response_payload
+                  type: varchar(20000)
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+              - column:
+                  name: last_polled_at
+                  type: timestamp with time zone
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_product_feed_uploads
+            indexName: idx_meta_product_feed_uploads_owner_feed
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+              - column:
+                  name: product_feed_id
+        - addUniqueConstraint:
+            tableName: meta_product_feed_uploads
+            constraintName: uk_meta_product_feed_uploads_owner_upload
+            columnNames: owner_user_id, meta_account_id, meta_upload_id

@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: aliexpress-exchange
+  profiles:
+    default: prod
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+logging:
+  pattern:
+    level: "%5p [correlationId=%X{correlationId:-none},requestId=%X{requestId:-}]"
+  level:
+    com.global.iop.util.IopLogger: OFF
+
+aliexpress:
+  api:
+    base-url: ${ALIEXPRESS_API_BASE_URL:https://api-sg.aliexpress.com/sync}
+    app-key: ${ALIEXPRESS_APP_KEY:}
+    app-secret: ${ALIEXPRESS_APP_SECRET:}
+    access-token: ${ALIEXPRESS_ACCESS_TOKEN:}
+    refresh-token: ${ALIEXPRESS_REFRESH_TOKEN:}
+    access-token-expires-in: ${ALIEXPRESS_ACCESS_TOKEN_EXPIRES_IN:86400}
+    refresh-token-expires-in: ${ALIEXPRESS_REFRESH_TOKEN_EXPIRES_IN:172800}
+    format: json
+    version: '2.0'
+    sign-method: sha256
+    rate-limit:
+      enabled: ${ALIEXPRESS_RATE_LIMIT_ENABLED:true}
+      capacity: ${ALIEXPRESS_RATE_LIMIT_CAPACITY:2}
+      refill-tokens: ${ALIEXPRESS_RATE_LIMIT_REFILL_TOKENS:2}
+      refill-period: ${ALIEXPRESS_RATE_LIMIT_REFILL_PERIOD:PT1S}
+      max-wait: ${ALIEXPRESS_RATE_LIMIT_MAX_WAIT:PT3S}
+  order-create:
+    try-to-pay-enabled: ${ALIEXPRESS_TRY_TO_PAY_ENABLED:false}
+    pay-currency: ${ALIEXPRESS_PAY_CURRENCY:USD}
+  oauth:
+    authorize-url: ${ALIEXPRESS_OAUTH_AUTHORIZE_URL:https://api-sg.aliexpress.com/oauth/authorize}
+    callback-url: ${ALIEXPRESS_OAUTH_CALLBACK_URL:http://localhost:8080/api/aliexpress/oauth/callback}
+    default-state: ${ALIEXPRESS_OAUTH_DEFAULT_STATE:ai-dropshipping}
+
+app:
+  security:
+    service-token: ${ALIEXPRESS_EXCHANGE_SERVICE_TOKEN:}
+  product-catalog:
+    enabled: ${SUPABASE_PRODUCTS_ENABLED:false}
+    supabase-url: ${SUPABASE_URL:}
+    supabase-service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

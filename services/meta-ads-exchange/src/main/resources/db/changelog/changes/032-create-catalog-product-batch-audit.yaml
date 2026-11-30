@@ -1,0 +1,73 @@
+databaseChangeLog:
+  - changeSet:
+      id: 032-create-catalog-product-batch-audit
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_catalog_product_batches
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: catalog_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_catalog_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_count
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_payload
+                  type: varchar(20000)
+              - column:
+                  name: response_payload
+                  type: varchar(20000)
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_catalog_product_batches
+            indexName: idx_meta_catalog_product_batches_owner_catalog
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+              - column:
+                  name: catalog_id

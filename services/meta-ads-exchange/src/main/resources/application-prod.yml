@@ -1,0 +1,73 @@
+app:
+  outbox:
+    router-delay-ms: ${OUTBOX_ROUTER_DELAY_MS:5000}
+  meta:
+    app-secret: ${META_APP_SECRET:}
+    app-id: ${META_APP_ID:}
+    api-version: ${META_API_VERSION:v25.0}
+    endpoint-base: ${META_API_ENDPOINT_BASE:https://graph.facebook.com}
+    video-endpoint-base: ${META_VIDEO_API_ENDPOINT_BASE:https://graph-video.facebook.com}
+    debug: ${META_API_DEBUG:false}
+    crash-report-enabled: ${META_API_CRASH_REPORT_ENABLED:false}
+    write-enabled: ${META_API_WRITE_ENABLED:false}
+    command-processing-timeout: ${META_ADS_COMMAND_PROCESSING_TIMEOUT:PT15M}
+    command-recovery-delay-ms: ${META_ADS_COMMAND_RECOVERY_DELAY_MS:60000}
+    full-launch-retry:
+      enabled: ${META_FULL_LAUNCH_RETRY_ENABLED:true}
+      delay-ms: ${META_FULL_LAUNCH_RETRY_DELAY_MS:60000}
+      batch-size: ${META_FULL_LAUNCH_RETRY_BATCH_SIZE:25}
+      max-attempts: ${META_FULL_LAUNCH_RETRY_MAX_ATTEMPTS:3}
+      initial-delay: ${META_FULL_LAUNCH_RETRY_INITIAL_DELAY:PT1M}
+      max-delay: ${META_FULL_LAUNCH_RETRY_MAX_DELAY:PT15M}
+    rate-limit:
+      enabled: ${META_RATE_LIMIT_ENABLED:true}
+      permits-per-minute: ${META_RATE_LIMIT_PERMITS_PER_MINUTE:20}
+      burst: ${META_RATE_LIMIT_BURST:5}
+      cooldown: ${META_RATE_LIMIT_COOLDOWN:PT30M}
+    conversions-retry:
+      enabled: ${META_CONVERSIONS_RETRY_ENABLED:true}
+      delay-ms: ${META_CONVERSIONS_RETRY_DELAY_MS:60000}
+      batch-size: ${META_CONVERSIONS_RETRY_BATCH_SIZE:50}
+      max-attempts: ${META_CONVERSIONS_RETRY_MAX_ATTEMPTS:3}
+      initial-delay: ${META_CONVERSIONS_RETRY_INITIAL_DELAY:PT1M}
+      max-delay: ${META_CONVERSIONS_RETRY_MAX_DELAY:PT15M}
+    campaign-refresh-enabled: ${META_CAMPAIGN_REFRESH_ENABLED:true}
+    campaign-refresh-delay-ms: ${META_CAMPAIGN_REFRESH_DELAY_MS:60000}
+    token-encryption-key: ${META_TOKEN_ENCRYPTION_KEY}
+    account-health-check:
+      enabled: ${META_ACCOUNT_HEALTH_CHECK_ENABLED:true}
+    account-health-check-delay-ms: ${META_ACCOUNT_HEALTH_CHECK_DELAY_MS:300000}
+    webhook-processing:
+      enabled: ${META_WEBHOOK_PROCESSING_ENABLED:true}
+      delay-ms: ${META_WEBHOOK_PROCESSING_DELAY_MS:60000}
+      batch-size: ${META_WEBHOOK_PROCESSING_BATCH_SIZE:50}
+      max-attempts: ${META_WEBHOOK_PROCESSING_MAX_ATTEMPTS:3}
+      initial-delay: ${META_WEBHOOK_PROCESSING_INITIAL_DELAY:PT1M}
+      max-delay: ${META_WEBHOOK_PROCESSING_MAX_DELAY:PT15M}
+    audience-sync:
+      enabled: ${META_AUDIENCE_SYNC_ENABLED:true}
+      delay-ms: ${META_AUDIENCE_SYNC_DELAY_MS:300000}
+      batch-size: ${META_AUDIENCE_SYNC_BATCH_SIZE:50}
+      stale-after: ${META_AUDIENCE_SYNC_STALE_AFTER:PT6H}
+    catalog-sync:
+      enabled: ${META_CATALOG_SYNC_ENABLED:true}
+      delay-ms: ${META_CATALOG_SYNC_DELAY_MS:300000}
+      batch-size: ${META_CATALOG_SYNC_BATCH_SIZE:25}
+      stale-after: ${META_CATALOG_SYNC_STALE_AFTER:PT6H}
+    feed-upload-polling:
+      enabled: ${META_FEED_UPLOAD_POLLING_ENABLED:true}
+      delay-ms: ${META_FEED_UPLOAD_POLLING_DELAY_MS:300000}
+      batch-size: ${META_FEED_UPLOAD_POLLING_BATCH_SIZE:25}
+      stale-after: ${META_FEED_UPLOAD_POLLING_STALE_AFTER:PT1H}
+  storage:
+    endpoint: ${APP_STORAGE_ENDPOINT}
+    access-key: ${APP_STORAGE_ACCESS_KEY}
+    secret-key: ${APP_STORAGE_SECRET_KEY}
+    bucket: ${APP_STORAGE_BUCKET:meta-creatives}
+    temp-directory: ${APP_STORAGE_TEMP_DIRECTORY:/var/lib/meta-ads-exchange/tmp/assets}
+
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:false}

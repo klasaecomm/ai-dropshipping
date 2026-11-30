@@ -1,0 +1,76 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# Java/JVM build artifacts
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+!gradle/wrapper/gradle-wrapper.jar
+hs_err_pid*
+replay_pid*
+
+# Generated sources
+generated/
+build/generated/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# VS Code
+.vscode/
+
+# Eclipse / STS
+.classpath
+.project
+.settings/
+.factorypath
+.springBeans
+.sts4-cache/
+bin/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Logs
+logs/
+*.log
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.local
+application-local.yml
+application-*.local.yml
+src/main/resources/application-local.yml
+src/main/resources/application-*.local.yml
+
+# Credentials and certificates
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Docker local overrides
+docker-compose.override.yml
+docker-compose.*.override.yml
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+*.orig

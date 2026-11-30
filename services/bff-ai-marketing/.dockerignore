@@ -1,0 +1,12 @@
+# Dockerfile kopiuje wylacznie: gradlew, gradle/, settings.gradle, build.gradle, src/
+.git
+.gitignore
+.DS_Store
+**/._*
+.idea/
+.gradle/
+build/
+docs/
+*.md
+*.http
+gradlew.bat

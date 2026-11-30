@@ -1,0 +1,24 @@
+databaseChangeLog:
+  - changeSet:
+      id: 029-add-catalog-lifecycle-fields
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_catalogs
+            columns:
+              - column:
+                  name: last_synced_at
+                  type: timestamp with time zone
+              - column:
+                  name: deleted_at
+                  type: timestamp with time zone
+        - createIndex:
+            tableName: meta_catalogs
+            indexName: idx_meta_catalogs_due_sync
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: last_synced_at
+              - column:
+                  name: updated_at

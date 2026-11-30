@@ -1,0 +1,54 @@
+databaseChangeLog:
+  - changeSet:
+      id: 054-release-unsent-library-uploads
+      author: claude
+      comment: >-
+        Earlier versions journalled a creative upload refused by the local rate limiter (before anything was sent to Meta)
+        as UNCERTAIN and closed that creative version to every later launch. Release only the claims proven to be such a
+        refusal of exactly that version: the launch that pinned this creative at this checksum on this physical account failed
+        at the upload step with the local limiter's message at the moment the claim was closed, the claim is the only
+        unconfirmed upload that launch could have made, Meta never answered an upload of this file (no asset row), and no
+        other launch of this version failed for another reason at that moment. Everything else stays UNCERTAIN.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DELETE FROM meta_operation_steps
+              WHERE id IN (
+                SELECT s.id
+                FROM meta_operation_steps s
+                JOIN meta_full_launch_requests r
+                  ON r.owner_user_id = s.owner_user_id AND r.meta_account_id = s.meta_account_id
+                 AND r.status = 'FAILED' AND r.current_step = 'UPLOAD_OR_REUSE_ASSETS' AND r.meta_campaign_id IS NULL
+                 AND r.error_message LIKE 'Meta API local rate limit reached for account %'
+                 AND r.execution_meta_account_id = split_part(s.idempotency_key, ':', 4)
+                 AND r.product_id = s.request_payload::jsonb ->> 'productId'
+                 AND r.payload_json::jsonb -> 'libraryAssets' -> split_part(s.idempotency_key, ':', 2) ->> 'checksum'
+                     = split_part(s.idempotency_key, ':', 3)
+                 AND s.created_at >= (r.created_at AT TIME ZONE 'UTC')
+                 AND (r.updated_at AT TIME ZONE 'UTC') BETWEEN s.updated_at - interval '1 second' AND s.updated_at + interval '5 seconds'
+                WHERE s.operation = 'LIBRARY_ASSET_UPLOAD' AND s.step_key = 'upload'
+                  AND s.status = 'UNCERTAIN' AND s.target_id IS NULL
+                  AND s.idempotency_key = 'library:' || (s.request_payload::jsonb ->> 'creativeId') || ':'
+                      || (s.request_payload::jsonb ->> 'checksum') || ':' || (s.request_payload::jsonb ->> 'metaAccountId')
+                  AND NOT EXISTS (
+                    SELECT 1 FROM meta_assets a
+                    WHERE a.meta_account_id = s.meta_account_id AND a.storage_path = s.request_payload::jsonb ->> 'storagePath')
+                  AND NOT EXISTS (
+                    SELECT 1 FROM meta_operation_steps o
+                    WHERE o.id <> s.id AND o.owner_user_id = s.owner_user_id AND o.meta_account_id = s.meta_account_id
+                      AND o.operation = 'LIBRARY_ASSET_UPLOAD' AND o.status <> 'COMPLETED'
+                      AND r.payload_json::jsonb -> 'libraryAssets' -> split_part(o.idempotency_key, ':', 2) ->> 'checksum'
+                          = split_part(o.idempotency_key, ':', 3)
+                      AND o.updated_at BETWEEN s.updated_at - interval '5 seconds' AND s.updated_at + interval '5 seconds')
+                  AND NOT EXISTS (
+                    SELECT 1 FROM meta_full_launch_requests x
+                    WHERE x.id <> r.id AND x.owner_user_id = s.owner_user_id AND x.meta_account_id = s.meta_account_id
+                      AND x.payload_json::jsonb -> 'libraryAssets' -> split_part(s.idempotency_key, ':', 2) ->> 'checksum'
+                          = split_part(s.idempotency_key, ':', 3)
+                      AND x.status = 'FAILED'
+                      AND x.error_message NOT LIKE 'Meta API local rate limit reached for account %'
+                      AND x.error_message NOT LIKE 'Nieznany wynik operacji Meta%'
+                      AND (x.updated_at AT TIME ZONE 'UTC') BETWEEN s.updated_at - interval '5 seconds' AND s.updated_at + interval '5 seconds')
+              );

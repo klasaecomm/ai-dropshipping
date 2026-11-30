@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: 008-add-brand-and-product-to-meta-campaign-launch-requests
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_campaign_launch_requests
+            columns:
+              - column:
+                  name: brand_id
+                  type: varchar(255)
+              - column:
+                  name: product_id
+                  type: varchar(255)
+        - createIndex:
+            tableName: meta_campaign_launch_requests
+            indexName: idx_meta_campaign_launch_requests_owner_brand
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: brand_id
+        - createIndex:
+            tableName: meta_campaign_launch_requests
+            indexName: idx_meta_campaign_launch_requests_owner_product
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: product_id

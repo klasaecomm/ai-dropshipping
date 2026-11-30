@@ -1,0 +1,170 @@
+package dev.aidropshipping.metaadsexchange.web.dto;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+public record MetaConversionEventRequest(
+        String pixelId,
+        String eventName,
+        Long eventTime,
+        String eventId,
+        String actionSource,
+        String eventSourceUrl,
+        String email,
+        String phone,
+        String externalId,
+        String clientIpAddress,
+        String clientUserAgent,
+        BigDecimal value,
+        String currency,
+        String orderId,
+        String testEventCode,
+        Map<String, Object> customData,
+        List<String> dataProcessingOptions,
+        Integer dataProcessingOptionsCountry,
+        Integer dataProcessingOptionsState,
+        String datasetId,
+        String eventSourceChannel,
+        String fbp,
+        String fbc
+) {
+    public MetaConversionEventRequest(
+            String pixelId,
+            String eventName,
+            Long eventTime,
+            String eventId,
+            String actionSource,
+            String eventSourceUrl,
+            String email,
+            String phone,
+            String externalId,
+            String clientIpAddress,
+            String clientUserAgent,
+            BigDecimal value,
+            String currency,
+            String orderId,
+            String testEventCode,
+            Map<String, Object> customData,
+            List<String> dataProcessingOptions,
+            Integer dataProcessingOptionsCountry,
+            Integer dataProcessingOptionsState,
+            String datasetId,
+            String eventSourceChannel
+    ) {
+        this(
+                pixelId,
+                eventName,
+                eventTime,
+                eventId,
+                actionSource,
+                eventSourceUrl,
+                email,
+                phone,
+                externalId,
+                clientIpAddress,
+                clientUserAgent,
+                value,
+                currency,
+                orderId,
+                testEventCode,
+                customData,
+                dataProcessingOptions,
+                dataProcessingOptionsCountry,
+                dataProcessingOptionsState,
+                datasetId,
+                eventSourceChannel,
+                null,
+                null
+        );
+    }
+
+    public MetaConversionEventRequest(
+            String pixelId,
+            String eventName,
+            Long eventTime,
+            String eventId,
+            String actionSource,
+            String eventSourceUrl,
+            String email,
+            String phone,
+            String externalId,
+            String clientIpAddress,
+            String clientUserAgent,
+            BigDecimal value,
+            String currency,
+            String orderId,
+            String testEventCode,
+            Map<String, Object> customData
+    ) {
+        this(
+                pixelId,
+                eventName,
+                eventTime,
+                eventId,
+                actionSource,
+                eventSourceUrl,
+                email,
+                phone,
+                externalId,
+                clientIpAddress,
+                clientUserAgent,
+                value,
+                currency,
+                orderId,
+                testEventCode,
+                customData,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
+    public MetaConversionEventRequest(
+            String pixelId,
+            String eventName,
+            Long eventTime,
+            String eventId,
+            String actionSource,
+            String eventSourceUrl,
+            String email,
+            String phone,
+            String externalId,
+            String clientIpAddress,
+            String clientUserAgent,
+            BigDecimal value,
+            String currency,
+            String orderId,
+            String testEventCode,
+            Map<String, Object> customData,
+            List<String> dataProcessingOptions,
+            Integer dataProcessingOptionsCountry,
+            Integer dataProcessingOptionsState
+    ) {
+        this(
+                pixelId,
+                eventName,
+                eventTime,
+                eventId,
+                actionSource,
+                eventSourceUrl,
+                email,
+                phone,
+                externalId,
+                clientIpAddress,
+                clientUserAgent,
+                value,
+                currency,
+                orderId,
+                testEventCode,
+                customData,
+                dataProcessingOptions,
+                dataProcessingOptionsCountry,
+                dataProcessingOptionsState,
+                null,
+                null
+        );
+    }
+}

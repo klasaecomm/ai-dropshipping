@@ -1,0 +1,272 @@
+databaseChangeLog:
+  - changeSet:
+      id: 014-create-meta-webhook-events
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_webhook_events
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: object_type
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_payload
+                  type: varchar(20000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: signature_sha256
+                  type: varchar(200)
+              - column:
+                  name: verification_status
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: received_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 014-create-meta-conversions-events
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_conversions_events
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: pixel_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_id
+                  type: varchar(255)
+              - column:
+                  name: request_payload
+                  type: varchar(20000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: response_payload
+                  type: varchar(20000)
+              - column:
+                  name: status
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_conversions_events
+            indexName: idx_meta_conversions_owner_account
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+
+  - changeSet:
+      id: 014-create-meta-conversions-sent-event-id-index
+      author: codex
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              create unique index uk_meta_conversions_sent_event_id
+              on meta_conversions_events (
+                  owner_user_id,
+                  meta_account_id,
+                  pixel_id,
+                  event_name,
+                  event_id
+              )
+              where status = 'SENT'
+                and event_id is not null
+                and btrim(event_id) <> '';
+
+  - changeSet:
+      id: 014-create-meta-audiences
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_audiences
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_audience_id
+                  type: varchar(255)
+              - column:
+                  name: name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: audience_type
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: subtype
+                  type: varchar(100)
+              - column:
+                  name: source_audience_id
+                  type: varchar(255)
+              - column:
+                  name: country
+                  type: varchar(20)
+              - column:
+                  name: ratio
+                  type: numeric(8, 4)
+              - column:
+                  name: retention_days
+                  type: int
+              - column:
+                  name: status
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_payload
+                  type: varchar(20000)
+              - column:
+                  name: response_payload
+                  type: varchar(20000)
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_audiences
+            indexName: idx_meta_audiences_owner_account
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+
+  - changeSet:
+      id: 014-create-meta-audience-user-uploads
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_audience_user_uploads
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_audience_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: schema_fields
+                  type: varchar(1000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_count
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: response_payload
+                  type: varchar(20000)
+              - column:
+                  name: status
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false

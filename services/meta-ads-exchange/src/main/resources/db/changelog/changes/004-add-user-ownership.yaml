@@ -1,0 +1,42 @@
+databaseChangeLog:
+  - changeSet:
+      id: 006-add-owner-user-id-to-meta-launch-and-command-executions
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_campaign_launch_requests
+            columns:
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  defaultValue: legacy-user
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_campaign_launch_requests
+            indexName: idx_meta_campaign_launch_requests_owner
+            columns:
+              - column:
+                  name: owner_user_id
+        - addColumn:
+            tableName: meta_ads_command_executions
+            columns:
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  defaultValue: system-user
+                  constraints:
+                    nullable: false
+        - dropUniqueConstraint:
+            tableName: meta_ads_command_executions
+            constraintName: uk_meta_ads_command_executions_command_id
+        - addUniqueConstraint:
+            tableName: meta_ads_command_executions
+            columnNames: owner_user_id, idempotency_key
+            constraintName: uk_meta_ads_command_executions_owner_idempotency
+        - createIndex:
+            tableName: meta_ads_command_executions
+            indexName: idx_meta_ads_command_executions_owner
+            columns:
+              - column:
+                  name: owner_user_id

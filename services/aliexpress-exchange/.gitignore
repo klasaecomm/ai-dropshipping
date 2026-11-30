@@ -1,0 +1,12 @@
+.gradle/
+build/
+out/
+
+.idea/workspace.xml
+*.iml
+
+*.log
+.DS_Store
+
+# AliExpress Open Platform SDK, downloaded per app (see libs/README.md)
+libs/*.jar

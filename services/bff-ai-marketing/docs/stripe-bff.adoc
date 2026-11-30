@@ -1,0 +1,118 @@
+= Stripe BFF Webhook
+
+`bff-ai-marketing` can receive Stripe Checkout webhook events and start AliExpress fulfillment after a paid checkout session.
+
+== Endpoint
+
+`POST /bff/stripe/webhook`
+
+This endpoint is public in Spring Security. It is authenticated by the `Stripe-Signature` header and `STRIPE_WEBHOOK_SECRET`, not by a Bearer token.
+
+== Required configuration
+
+[source,yaml]
+----
+app:
+  stripe:
+    webhook:
+      secret: ${STRIPE_WEBHOOK_SECRET}
+      tolerance: ${STRIPE_WEBHOOK_TOLERANCE:PT5M}
+      fulfillment-enabled: ${STRIPE_WEBHOOK_FULFILLMENT_ENABLED:false}
+----
+
+For generated stores, `store-stripe-webhook` in Supabase is the single Stripe fulfillment owner and calls
+`POST /bff/aliexpress/orders`. Keep `STRIPE_WEBHOOK_FULFILLMENT_ENABLED=false` so a second Stripe destination
+cannot start the same purchase independently. Enable it only for an installation where BFF is the sole Stripe
+webhook destination and Supabase fulfillment is disabled.
+
+The application also needs the normal AliExpress exchange service token:
+
+[source,bash]
+----
+ALIEXPRESS_EXCHANGE_SERVICE_TOKEN=...
+STRIPE_WEBHOOK_SECRET=whsec_...
+----
+
+== Stripe events
+
+Legacy BFF-owned mode only: configure the BFF endpoint in Stripe:
+
+[source,text]
+----
+https://bff.example.com/bff/stripe/webhook
+----
+
+Required events:
+
+* `checkout.session.completed`
+* `checkout.session.async_payment_succeeded`
+
+Other event types are persisted as `IGNORED`.
+
+== Checkout metadata contract
+
+The Checkout Session must include metadata that lets the BFF map the paid Stripe session to an AliExpress fulfillment request:
+
+[source,json]
+----
+{
+  "store_order_id": "store-order-uuid",
+  "product_id": "local-product-id",
+  "quantity": "1",
+  "source_preference": "ALLOW_BACKUP",
+  "source_id": "8",
+  "logistics_service_name": "CAINIAO_STANDARD"
+}
+----
+
+`product_id` may also be sent as `local_product_id`. `source_id` and `logistics_service_name` are optional.
+
+Stripe Checkout must collect shipping address and phone number, because the BFF converts Stripe `shipping_details` / `customer_details` into the AliExpress shipping address.
+
+== Persistence and idempotency
+
+NOTE: Generated stores use the Supabase `store-stripe-webhook` plus the PostgreSQL
+fulfillment outbox as the single payment owner. In that deployment
+`STRIPE_WEBHOOK_FULFILLMENT_ENABLED=false` keeps this BFF webhook from creating a
+second fulfillment. The BFF Stripe tables and flow below describe the legacy/direct
+BFF integration only.
+
+The BFF stores every Stripe event in `stripe_webhook_events` using Stripe `event.id` as the idempotency key.
+
+When a checkout session is paid, the BFF immediately writes `stripe_payments` before starting AliExpress fulfillment. The payment row contains:
+
+* Stripe event id
+* Stripe Checkout Session id
+* Stripe PaymentIntent id, when present in the event
+* store order id
+* local product id from metadata
+* amount and currency from Stripe Checkout
+* customer email, when present
+* `success_reason`, for example `checkout.session.completed payment_status=paid`
+* raw Stripe session JSON
+
+Fulfillment is stored in `stripe_fulfillment_jobs` using Stripe Checkout Session id as a unique key. AliExpress place order is called with:
+
+* `externalOrderId = STORE-{store_order_id}`
+* `idempotencyKey = stripe:{store_order_id}`
+
+This means Stripe retry delivery and BFF retry do not create duplicate AliExpress orders for the same paid checkout.
+
+== Failure modes
+
+* `400 INVALID_STRIPE_SIGNATURE` - missing or invalid Stripe signature.
+* `422 INVALID_STRIPE_WEBHOOK` - payload is valid Stripe JSON but lacks required metadata or shipping address.
+* `500 STRIPE_WEBHOOK_NOT_CONFIGURED` - `STRIPE_WEBHOOK_SECRET` is missing.
+
+If AliExpress rejects the fulfillment request, the event becomes `FAILED` and the fulfillment job stores the error in `error_message`.
+
+== Fulfillment status
+
+The internal BFF endpoints below are protected by the normal BFF authentication:
+
+* `GET /bff/stripe/fulfillments/{storeOrderId}` returns the persisted Stripe and AliExpress fulfillment state.
+* Add `?refresh=true`, or call `POST /bff/stripe/fulfillments/{storeOrderId}/refresh`, to refresh the supplier order status synchronously.
+
+The scheduled refresh is opt-in. Configure `STRIPE_FULFILLMENT_SYNC_ENABLED=true` only where BFF owns the
+supplier-status synchronization; it does not create or retry a supplier purchase. A missing job returns
+`404 STRIPE_FULFILLMENT_NOT_FOUND`.

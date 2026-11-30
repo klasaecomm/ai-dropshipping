@@ -1,0 +1,227 @@
+databaseChangeLog:
+  - changeSet:
+      id: 009-create-meta-ad-sets
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_ad_sets
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: ad_account_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_ad_set_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_campaign_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(255)
+              - column:
+                  name: status
+                  type: varchar(255)
+              - column:
+                  name: effective_status
+                  type: varchar(255)
+              - column:
+                  name: daily_budget
+                  type: varchar(255)
+              - column:
+                  name: lifetime_budget
+                  type: varchar(255)
+              - column:
+                  name: start_time
+                  type: varchar(255)
+              - column:
+                  name: end_time
+                  type: varchar(255)
+              - column:
+                  name: first_seen_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_synced_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: meta_ad_sets
+            columnNames: ad_account_id, meta_ad_set_id
+            constraintName: uk_meta_ad_sets_account_ad_set
+        - createIndex:
+            tableName: meta_ad_sets
+            indexName: idx_meta_ad_sets_campaign
+            columns:
+              - column:
+                  name: ad_account_id
+              - column:
+                  name: meta_campaign_id
+
+  - changeSet:
+      id: 010-create-meta-ads
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_ads
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: ad_account_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_ad_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_campaign_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_ad_set_id
+                  type: varchar(255)
+              - column:
+                  name: creative_id
+                  type: varchar(255)
+              - column:
+                  name: name
+                  type: varchar(255)
+              - column:
+                  name: status
+                  type: varchar(255)
+              - column:
+                  name: effective_status
+                  type: varchar(255)
+              - column:
+                  name: first_seen_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_synced_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: meta_ads
+            columnNames: ad_account_id, meta_ad_id
+            constraintName: uk_meta_ads_account_ad
+        - createIndex:
+            tableName: meta_ads
+            indexName: idx_meta_ads_campaign
+            columns:
+              - column:
+                  name: ad_account_id
+              - column:
+                  name: meta_campaign_id
+        - createIndex:
+            tableName: meta_ads
+            indexName: idx_meta_ads_ad_set
+            columns:
+              - column:
+                  name: ad_account_id
+              - column:
+                  name: meta_ad_set_id
+
+  - changeSet:
+      id: 011-create-meta-campaign-metrics
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_campaign_metrics
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: ad_account_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_campaign_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: campaign_name
+                  type: varchar(255)
+              - column:
+                  name: date_start
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: date_stop
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: spend
+                  type: decimal(19,6)
+              - column:
+                  name: impressions
+                  type: bigint
+              - column:
+                  name: clicks
+                  type: bigint
+              - column:
+                  name: cpc
+                  type: decimal(19,6)
+              - column:
+                  name: cpm
+                  type: decimal(19,6)
+              - column:
+                  name: ctr
+                  type: decimal(19,6)
+              - column:
+                  name: first_seen_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_synced_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: meta_campaign_metrics
+            columnNames: ad_account_id, meta_campaign_id, date_start, date_stop
+            constraintName: uk_meta_campaign_metrics_account_campaign_dates
+        - createIndex:
+            tableName: meta_campaign_metrics
+            indexName: idx_meta_campaign_metrics_campaign_dates
+            columns:
+              - column:
+                  name: ad_account_id
+              - column:
+                  name: meta_campaign_id
+              - column:
+                  name: date_start
+              - column:
+                  name: date_stop

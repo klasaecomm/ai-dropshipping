@@ -1,0 +1,94 @@
+{
+  "realm": "meta-ads",
+  "enabled": true,
+  "displayName": "Meta Ads Local",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      {
+        "name": "meta-ads-user",
+        "description": "Can use the Meta Ads Exchange API"
+      },
+      {
+        "name": "META_ADS_ADMIN",
+        "description": "Can manage Meta accounts and access tokens"
+      },
+      {
+        "name": "META_ADS_BUYER",
+        "description": "Can launch campaigns, upload assets and manage ad writes"
+      },
+      {
+        "name": "META_ADS_VIEWER",
+        "description": "Can read Meta accounts, campaigns and metrics"
+      },
+      {
+        "name": "META_ADS_SYSTEM",
+        "description": "Can perform technical service-account and queue operations"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "meta-ads-exchange",
+      "name": "Meta Ads Exchange Local Client",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8080/*",
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8080",
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "demo",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Local",
+      "email": "demo@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "meta-ads-user",
+        "META_ADS_ADMIN",
+        "META_ADS_BUYER",
+        "META_ADS_VIEWER"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+= Central product catalog readiness
+
+`GET /bff/products/{productId}/readiness` aggregates the product record, price,
+currency, assets, generated stores, store orders and AliExpress sourcing state.
+
+The optional Meta context is supplied as a pair:
+
+----
+GET /bff/products/{productId}/readiness?accountId={accountId}&catalogId={catalogId}
+Authorization: Bearer <supabase-access-token>
+----
+
+When both identifiers are present, `metaCatalog.status` is one of `READY`,
+`NOT_READY` or `UNAVAILABLE`. Without them it is `NOT_CHECKED`; providing only
+one identifier returns `INVALID_CONTEXT` in the readiness component.
+
+The public caller uses its Supabase access token. BFF verifies it against
+Supabase Auth and uses dedicated service tokens from its configuration for internal calls
+to Meta Ads Exchange and AliExpress Exchange. User tokens are not forwarded to
+internal services.

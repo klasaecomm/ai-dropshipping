@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: 023-add-full-launch-idempotency-key
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_full_launch_requests
+            columns:
+              - column:
+                  name: idempotency_key
+                  type: varchar(255)
+        - addUniqueConstraint:
+            tableName: meta_full_launch_requests
+            columnNames: owner_user_id, meta_account_id, idempotency_key
+            constraintName: uk_meta_full_launch_owner_account_idempotency

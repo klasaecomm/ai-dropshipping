@@ -1,0 +1,82 @@
+databaseChangeLog:
+  - changeSet:
+      id: 034-create-webhook-changes
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_webhook_changes
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: webhook_event_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: object_type
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: entry_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: change_field
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: change_payload_sha256
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: change_payload
+                  type: varchar(20000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_time
+                  type: timestamp with time zone
+              - column:
+                  name: status
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: meta_webhook_changes
+            baseColumnNames: webhook_event_id
+            constraintName: fk_meta_webhook_changes_event
+            referencedTableName: meta_webhook_events
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            tableName: meta_webhook_changes
+            indexName: idx_meta_webhook_changes_event
+            columns:
+              - column:
+                  name: webhook_event_id
+        - createIndex:
+            tableName: meta_webhook_changes
+            indexName: idx_meta_webhook_changes_object_field
+            columns:
+              - column:
+                  name: object_type
+              - column:
+                  name: change_field
+        - addUniqueConstraint:
+            tableName: meta_webhook_changes
+            constraintName: uk_meta_webhook_changes_event_change
+            columnNames: webhook_event_id, entry_id, change_field, change_payload_sha256

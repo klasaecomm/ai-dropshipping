@@ -1,0 +1,50 @@
+databaseChangeLog:
+  - changeSet:
+      id: 043-quality-evidence-and-revision
+      author: codex
+      changes:
+        - addColumn:
+            tableName: marketing_quality_snapshots
+            columns:
+              - column:
+                  name: quality_evidence_json
+                  type: varchar(16384)
+              - column:
+                  name: revision
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+        - addColumn:
+            tableName: automation_recommendations
+            columns:
+              - column:
+                  name: quality_snapshot_revision
+                  type: bigint
+              - column:
+                  name: evaluation_thresholds_json
+                  type: varchar(16384)
+        - addColumn:
+            tableName: automation_action_executions
+            columns:
+              - column:
+                  name: command_payload
+                  type: varchar(10000)
+        - createIndex:
+            tableName: meta_full_launch_requests
+            indexName: idx_full_launch_business_binding
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+              - column:
+                  name: meta_campaign_id
+        - createIndex:
+            tableName: meta_campaign_launch_requests
+            indexName: idx_campaign_launch_business_binding
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_campaign_id

@@ -1,0 +1,195 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-meta-campaign-launch-requests
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_campaign_launch_requests
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: campaign_name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: preset
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_campaign_id
+                  type: varchar(255)
+              - column:
+                  name: error_message
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_campaign_launch_requests
+            indexName: idx_meta_campaign_launch_requests_status
+            columns:
+              - column:
+                  name: status
+
+  - changeSet:
+      id: 002-create-outbox-events
+      author: codex
+      changes:
+        - createTable:
+            tableName: outbox_events
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: aggregate_type
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: aggregate_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_type
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: payload
+                  type: varchar(8000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: attempts
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: next_attempt_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: locked_at
+                  type: timestamp
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: processed_at
+                  type: timestamp
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+        - createIndex:
+            tableName: outbox_events
+            indexName: idx_outbox_events_pending
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: next_attempt_at
+              - column:
+                  name: created_at
+        - createIndex:
+            tableName: outbox_events
+            indexName: idx_outbox_events_aggregate
+            columns:
+              - column:
+                  name: aggregate_type
+              - column:
+                  name: aggregate_id
+
+  - changeSet:
+      id: 003-create-saga-instances
+      author: codex
+      changes:
+        - createTable:
+            tableName: saga_instances
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: saga_type
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: correlation_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_saga_instances_correlation_id
+              - column:
+                  name: status
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: current_step
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: payload
+                  type: varchar(8000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: completed_at
+                  type: timestamp
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+        - createIndex:
+            tableName: saga_instances
+            indexName: idx_saga_instances_status
+            columns:
+              - column:
+                  name: status

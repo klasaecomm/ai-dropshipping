@@ -1,0 +1,219 @@
+databaseChangeLog:
+  - changeSet:
+      id: 013-create-marketing-quality-snapshots
+      author: codex
+      changes:
+        - createTable:
+            tableName: marketing_quality_snapshots
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: owner_user_id, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: meta_account_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: snapshot_date, type: date, constraints: { nullable: false } }
+              - column: { name: meta_campaign_id, type: varchar(255) }
+              - column: { name: meta_adset_id, type: varchar(255) }
+              - column: { name: meta_ad_id, type: varchar(255) }
+              - column: { name: country_code, type: varchar(16) }
+              - column: { name: product_id, type: varchar(255) }
+              - column: { name: brand_id, type: varchar(255) }
+              - column: { name: spend, type: "numeric(19, 4)", defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: attributed_revenue, type: "numeric(19, 4)", defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: total_revenue, type: "numeric(19, 4)", defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: gross_margin_rate, type: "numeric(8, 4)", defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: refund_rate, type: "numeric(8, 4)", defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: chargeback_rate, type: "numeric(8, 4)", defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: purchases, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: clicks, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: impressions, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: support_tickets, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: delivery_complaints, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: cash_conversion_cycle_days, type: int, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: marketing_quality_snapshots
+            columnNames: owner_user_id, meta_account_id, snapshot_date, meta_campaign_id, meta_adset_id, meta_ad_id, country_code, product_id, brand_id
+            constraintName: uk_quality_snapshot_scope
+        - createIndex:
+            tableName: marketing_quality_snapshots
+            indexName: idx_quality_account_date
+            columns:
+              - column: { name: meta_account_id }
+              - column: { name: snapshot_date }
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              create unique index uk_quality_snapshot_scope_nn
+              on marketing_quality_snapshots (
+                owner_user_id,
+                meta_account_id,
+                snapshot_date,
+                coalesce(meta_campaign_id, ''),
+                coalesce(meta_adset_id, ''),
+                coalesce(meta_ad_id, ''),
+                coalesce(country_code, ''),
+                coalesce(product_id, ''),
+                coalesce(brand_id, '')
+              );
+
+  - changeSet:
+      id: 013-create-marketing-cohorts
+      author: codex
+      changes:
+        - createTable:
+            tableName: marketing_cohorts
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: owner_user_id, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: meta_account_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: cohort_date, type: date, constraints: { nullable: false } }
+              - column: { name: meta_campaign_id, type: varchar(255) }
+              - column: { name: meta_adset_id, type: varchar(255) }
+              - column: { name: country_code, type: varchar(16) }
+              - column: { name: product_id, type: varchar(255) }
+              - column: { name: brand_id, type: varchar(255) }
+              - column: { name: days_since_purchase, type: int, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: orders, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: repeat_orders, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: refunded_orders, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: chargeback_orders, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: support_tickets, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: delivery_complaints, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: revenue, type: "numeric(19, 4)", defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: gross_margin, type: "numeric(19, 4)", defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - createIndex:
+            tableName: marketing_cohorts
+            indexName: idx_cohorts_account_date
+            columns:
+              - column: { name: meta_account_id }
+              - column: { name: cohort_date }
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              create unique index uk_marketing_cohort_scope_nn
+              on marketing_cohorts (
+                owner_user_id,
+                meta_account_id,
+                cohort_date,
+                coalesce(meta_campaign_id, ''),
+                coalesce(meta_adset_id, ''),
+                coalesce(country_code, ''),
+                coalesce(product_id, ''),
+                coalesce(brand_id, ''),
+                days_since_purchase
+              );
+
+  - changeSet:
+      id: 013-create-automation-recommendations
+      author: codex
+      changes:
+        - createTable:
+            tableName: automation_recommendations
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: owner_user_id, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: meta_account_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: quality_snapshot_id, type: uuid }
+              - column: { name: action, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: status, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: severity, type: varchar(32), constraints: { nullable: false } }
+              - column: { name: module_name, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: reason, type: varchar(1000), constraints: { nullable: false } }
+              - column: { name: multiplier, type: "numeric(8, 4)" }
+              - column: { name: meta_campaign_id, type: varchar(255) }
+              - column: { name: meta_adset_id, type: varchar(255) }
+              - column: { name: meta_ad_id, type: varchar(255) }
+              - column: { name: country_code, type: varchar(16) }
+              - column: { name: product_id, type: varchar(255) }
+              - column: { name: brand_id, type: varchar(255) }
+              - column: { name: expires_at, type: timestamp with time zone }
+              - column: { name: approved_at, type: timestamp with time zone }
+              - column: { name: approved_by_user_id, type: varchar(255) }
+              - column: { name: rejected_at, type: timestamp with time zone }
+              - column: { name: rejected_by_user_id, type: varchar(255) }
+              - column: { name: rejection_reason, type: varchar(1000) }
+              - column: { name: last_error, type: varchar(4000) }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - createIndex:
+            tableName: automation_recommendations
+            indexName: idx_recommendations_account_status
+            columns:
+              - column: { name: meta_account_id }
+              - column: { name: status }
+
+  - changeSet:
+      id: 013-create-automation-policies
+      author: codex
+      changes:
+        - createTable:
+            tableName: automation_policies
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: owner_user_id, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: meta_account_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: name, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: enabled, type: boolean, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: max_cpa, type: "numeric(19, 4)" }
+              - column: { name: min_roas, type: "numeric(19, 4)" }
+              - column: { name: min_contribution_margin, type: "numeric(19, 4)" }
+              - column: { name: min_ctr, type: "numeric(19, 4)" }
+              - column: { name: max_refund_rate, type: "numeric(19, 4)" }
+              - column: { name: max_chargeback_rate, type: "numeric(19, 4)" }
+              - column: { name: daily_spend_limit, type: "numeric(19, 4)" }
+              - column: { name: emergency_stop_loss, type: "numeric(19, 4)" }
+              - column: { name: scale_roas, type: "numeric(19, 4)" }
+              - column: { name: fatigue_ctr_drop_rate, type: "numeric(19, 4)" }
+              - column: { name: max_support_tickets_per_100_orders, type: "numeric(19, 4)" }
+              - column: { name: max_delivery_complaints, type: bigint }
+              - column: { name: max_cash_conversion_cycle_days, type: int }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamp with time zone, constraints: { nullable: false } }
+
+  - changeSet:
+      id: 013-create-automation-action-executions
+      author: codex
+      changes:
+        - createTable:
+            tableName: automation_action_executions
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: recommendation_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: owner_user_id, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: meta_account_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: action, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: status, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: idempotency_key, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: target_id, type: varchar(255) }
+              - column: { name: last_error, type: varchar(4000) }
+              - column: { name: request_payload, type: varchar(10000) }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: automation_action_executions
+            columnNames: owner_user_id, idempotency_key
+            constraintName: uk_action_execution_idempotency
+
+  - changeSet:
+      id: 013-create-alert-deliveries
+      author: codex
+      changes:
+        - createTable:
+            tableName: alert_deliveries
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: owner_user_id, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: meta_account_id, type: uuid }
+              - column: { name: recommendation_id, type: uuid }
+              - column: { name: execution_id, type: uuid }
+              - column: { name: channel, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: status, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: event_type, type: varchar(128), constraints: { nullable: false } }
+              - column: { name: message, type: varchar(4000), constraints: { nullable: false } }
+              - column: { name: last_error, type: varchar(4000) }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: delivered_at, type: timestamp with time zone }

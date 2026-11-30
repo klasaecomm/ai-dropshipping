@@ -1,0 +1,679 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-aliexpress-order-snapshots
+      author: codex
+      changes:
+        - createTable:
+            tableName: aliexpress_order_snapshots
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: ali_express_order_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: external_order_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: local_product_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: quantity
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(128)
+              - column:
+                  name: status_updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: tracking_number
+                  type: VARCHAR(255)
+              - column:
+                  name: tracking_status_description
+                  type: VARCHAR(255)
+              - column:
+                  name: tracking_updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: shipping_full_name
+                  type: VARCHAR(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: shipping_phone_number
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: shipping_email
+                  type: VARCHAR(254)
+              - column:
+                  name: shipping_country_iso_code
+                  type: VARCHAR(2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: shipping_province
+                  type: VARCHAR(120)
+              - column:
+                  name: shipping_city
+                  type: VARCHAR(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: shipping_address_line1
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: shipping_address_line2
+                  type: VARCHAR(255)
+              - column:
+                  name: shipping_zip_code
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: logistics_service_name
+                  type: VARCHAR(128)
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: total_amount_value
+                  type: DECIMAL(19, 4)
+              - column:
+                  name: total_amount_currency
+                  type: VARCHAR(3)
+              - column:
+                  name: raw_place_order_response
+                  type: TEXT
+              - column:
+                  name: raw_status_response
+                  type: TEXT
+              - column:
+                  name: raw_tracking_response
+                  type: TEXT
+        - createIndex:
+            tableName: aliexpress_order_snapshots
+            indexName: idx_aliexpress_orders_local_created
+            columns:
+              - column:
+                  name: local_product_id
+              - column:
+                  name: created_at
+        - createIndex:
+            tableName: aliexpress_order_snapshots
+            indexName: idx_aliexpress_orders_ali_order_id
+            columns:
+              - column:
+                  name: ali_express_order_id
+        - createIndex:
+            tableName: aliexpress_order_snapshots
+            indexName: idx_aliexpress_orders_status
+            columns:
+              - column:
+                  name: status
+  - changeSet:
+      id: 002-make-aliexpress-order-external-id-optional
+      author: codex
+      changes:
+        - dropNotNullConstraint:
+            tableName: aliexpress_order_snapshots
+            columnName: external_order_id
+            columnDataType: VARCHAR(128)
+  - changeSet:
+      id: 003-create-aliexpress-order-idempotency
+      author: codex
+      changes:
+        - createTable:
+            tableName: aliexpress_order_idempotency
+            columns:
+              - column:
+                  name: idempotency_key
+                  type: VARCHAR(128)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: external_order_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_fingerprint
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ali_express_order_id
+                  type: VARCHAR(128)
+              - column:
+                  name: raw_response
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: aliexpress_order_idempotency
+            indexName: idx_aliexpress_order_idempotency_external
+            columns:
+              - column:
+                  name: external_order_id
+        - createIndex:
+            tableName: aliexpress_order_snapshots
+            indexName: idx_aliexpress_orders_external_order_id
+            columns:
+              - column:
+                  name: external_order_id
+  - changeSet:
+      id: 004-create-stripe-webhook-events
+      author: codex
+      changes:
+        - createTable:
+            tableName: stripe_webhook_events
+            columns:
+              - column:
+                  name: event_id
+                  type: VARCHAR(128)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: event_type
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: stripe_created_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: status
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: error_message
+                  type: VARCHAR(1200)
+              - column:
+                  name: raw_payload
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: stripe_webhook_events
+            indexName: idx_stripe_webhook_events_type_created
+            columns:
+              - column:
+                  name: event_type
+              - column:
+                  name: created_at
+  - changeSet:
+      id: 005-create-stripe-fulfillment-jobs
+      author: codex
+      changes:
+        - createTable:
+            tableName: stripe_fulfillment_jobs
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: stripe_event_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: stripe_session_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_stripe_fulfillment_jobs_session
+              - column:
+                  name: store_order_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: local_product_id
+                  type: VARCHAR(128)
+              - column:
+                  name: status
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ali_express_order_id
+                  type: VARCHAR(128)
+              - column:
+                  name: error_message
+                  type: VARCHAR(1200)
+              - column:
+                  name: request_payload
+                  type: TEXT
+              - column:
+                  name: response_payload
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: stripe_fulfillment_jobs
+            indexName: idx_stripe_fulfillment_jobs_store_order
+            columns:
+              - column:
+                  name: store_order_id
+        - createIndex:
+            tableName: stripe_fulfillment_jobs
+            indexName: idx_stripe_fulfillment_jobs_status
+            columns:
+              - column:
+                  name: status
+  - changeSet:
+      id: 006-create-stripe-payments
+      author: codex
+      changes:
+        - createTable:
+            tableName: stripe_payments
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: stripe_event_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: stripe_session_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_stripe_payments_session
+              - column:
+                  name: stripe_payment_intent_id
+                  type: VARCHAR(128)
+              - column:
+                  name: store_order_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: local_product_id
+                  type: VARCHAR(128)
+              - column:
+                  name: status
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: amount_total
+                  type: BIGINT
+              - column:
+                  name: currency
+                  type: VARCHAR(3)
+              - column:
+                  name: customer_email
+                  type: VARCHAR(254)
+              - column:
+                  name: success_reason
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: raw_session
+                  type: TEXT
+              - column:
+                  name: paid_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: stripe_payments
+            indexName: idx_stripe_payments_product_paid
+            columns:
+              - column:
+                  name: local_product_id
+              - column:
+                  name: paid_at
+        - createIndex:
+            tableName: stripe_payments
+            indexName: idx_stripe_payments_store_order
+            columns:
+              - column:
+                  name: store_order_id
+  - changeSet:
+      id: 007-create-stripe-fulfillment-attempts
+      author: codex
+      changes:
+        - createTable:
+            tableName: stripe_fulfillment_attempts
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: fulfillment_job_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: stripe_event_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: stripe_session_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: attempt_number
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_payload
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: response_payload
+                  type: TEXT
+              - column:
+                  name: error_payload
+                  type: TEXT
+              - column:
+                  name: started_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: completed_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - addForeignKeyConstraint:
+            baseTableName: stripe_fulfillment_attempts
+            baseColumnNames: fulfillment_job_id
+            referencedTableName: stripe_fulfillment_jobs
+            referencedColumnNames: id
+            constraintName: fk_stripe_fulfillment_attempt_job
+            onDelete: CASCADE
+        - addUniqueConstraint:
+            tableName: stripe_fulfillment_attempts
+            columnNames: fulfillment_job_id, attempt_number
+            constraintName: uk_stripe_fulfillment_attempt_job_number
+        - createIndex:
+            tableName: stripe_fulfillment_attempts
+            indexName: idx_stripe_fulfillment_attempts_session_started
+            columns:
+              - column:
+                  name: stripe_session_id
+              - column:
+                  name: started_at
+        - createIndex:
+            tableName: stripe_fulfillment_attempts
+            indexName: idx_stripe_fulfillment_attempts_status
+            columns:
+              - column:
+                  name: status
+  - changeSet:
+      id: 008-create-aliexpress-order-attempts
+      author: codex
+      changes:
+        - createTable:
+            tableName: aliexpress_order_attempts
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: external_order_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: idempotency_key
+                  type: VARCHAR(128)
+              - column:
+                  name: status
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_payload
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: response_payload
+                  type: TEXT
+              - column:
+                  name: error_payload
+                  type: TEXT
+              - column:
+                  name: started_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: completed_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - createIndex:
+            tableName: aliexpress_order_attempts
+            indexName: idx_aliexpress_order_attempts_external_started
+            columns:
+              - column:
+                  name: external_order_id
+              - column:
+                  name: started_at
+        - createIndex:
+            tableName: aliexpress_order_attempts
+            indexName: idx_aliexpress_order_attempts_status
+            columns:
+              - column:
+                  name: status
+  - changeSet:
+      id: 009-create-aliexpress-product-fulfillment-events
+      author: codex
+      changes:
+        - createTable:
+            tableName: aliexpress_product_fulfillment_events
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: local_product_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: external_order_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: quantity
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: stage
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: outcome
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: http_status
+                  type: INTEGER
+              - column:
+                  name: error_code
+                  type: VARCHAR(128)
+              - column:
+                  name: exception_type
+                  type: VARCHAR(255)
+              - column:
+                  name: message
+                  type: VARCHAR(1000)
+              - column:
+                  name: correlation_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: aliexpress_order_id
+                  type: VARCHAR(128)
+              - column:
+                  name: details_payload
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: completed_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - createIndex:
+            tableName: aliexpress_product_fulfillment_events
+            indexName: idx_aliexpress_product_events_product_created
+            columns:
+              - column:
+                  name: local_product_id
+              - column:
+                  name: created_at
+        - createIndex:
+            tableName: aliexpress_product_fulfillment_events
+            indexName: idx_aliexpress_product_events_outcome_created
+            columns:
+              - column:
+                  name: outcome
+              - column:
+                  name: created_at
+        - createIndex:
+            tableName: aliexpress_product_fulfillment_events
+            indexName: idx_aliexpress_product_events_external_order
+            columns:
+              - column:
+                  name: external_order_id
+  - changeSet:
+      id: 010-enforce-unique-aliexpress-external-order-id
+      author: codex
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >-
+              SELECT COUNT(*) FROM (
+                SELECT external_order_id
+                FROM aliexpress_order_idempotency
+                GROUP BY external_order_id
+                HAVING COUNT(*) > 1
+              ) duplicates
+      changes:
+        - addUniqueConstraint:
+            tableName: aliexpress_order_idempotency
+            columnNames: external_order_id
+            constraintName: uk_aliexpress_order_idempotency_external_order
+  - changeSet:
+      id: 011-add-stripe-fulfillment-state
+      author: codex
+      changes:
+        - addColumn:
+            tableName: stripe_fulfillment_jobs
+            columns:
+              - column:
+                  name: ali_express_order_status
+                  type: VARCHAR(64)
+              - column:
+                  name: supplier_payment_status
+                  type: VARCHAR(32)
+              - column:
+                  name: order_created_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: ali_express_status_checked_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: supplier_paid_at
+                  type: TIMESTAMP WITH TIME ZONE

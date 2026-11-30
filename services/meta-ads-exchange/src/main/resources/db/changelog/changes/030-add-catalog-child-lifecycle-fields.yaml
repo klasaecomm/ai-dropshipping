@@ -1,0 +1,62 @@
+databaseChangeLog:
+  - changeSet:
+      id: 030-add-catalog-child-lifecycle-fields
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_product_sets
+            columns:
+              - column:
+                  name: last_synced_at
+                  type: timestamp with time zone
+              - column:
+                  name: deleted_at
+                  type: timestamp with time zone
+        - addColumn:
+            tableName: meta_product_feeds
+            columns:
+              - column:
+                  name: last_synced_at
+                  type: timestamp with time zone
+              - column:
+                  name: deleted_at
+                  type: timestamp with time zone
+        - addColumn:
+            tableName: meta_catalog_products
+            columns:
+              - column:
+                  name: last_synced_at
+                  type: timestamp with time zone
+              - column:
+                  name: deleted_at
+                  type: timestamp with time zone
+        - createIndex:
+            tableName: meta_product_sets
+            indexName: idx_meta_product_sets_due_sync
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: last_synced_at
+              - column:
+                  name: updated_at
+        - createIndex:
+            tableName: meta_product_feeds
+            indexName: idx_meta_product_feeds_due_sync
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: last_synced_at
+              - column:
+                  name: updated_at
+        - createIndex:
+            tableName: meta_catalog_products
+            indexName: idx_meta_catalog_products_due_sync
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: last_synced_at
+              - column:
+                  name: updated_at

@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: 044-meta-operation-journal
+      author: codex
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE meta_operation_steps (
+                id uuid PRIMARY KEY,
+                owner_user_id varchar(255) NOT NULL,
+                meta_account_id uuid NOT NULL,
+                idempotency_key varchar(255) NOT NULL,
+                step_key varchar(255) NOT NULL,
+                operation varchar(64) NOT NULL,
+                country varchar(2),
+                target_id varchar(255),
+                request_hash varchar(64) NOT NULL,
+                request_payload text NOT NULL,
+                status varchar(32) NOT NULL,
+                last_error varchar(4000),
+                created_at timestamp with time zone NOT NULL,
+                updated_at timestamp with time zone NOT NULL,
+                CONSTRAINT uk_meta_operation_step UNIQUE (owner_user_id,meta_account_id,idempotency_key,step_key),
+                CONSTRAINT chk_meta_operation_step_status CHECK (status IN ('STARTED','COMPLETED','UNCERTAIN'))
+              );
+        - modifyDataType:
+            tableName: automation_action_executions
+            columnName: target_id
+            newDataType: varchar(10000)
+        - modifyDataType:
+            tableName: meta_ads_command_executions
+            columnName: target_id
+            newDataType: varchar(10000)

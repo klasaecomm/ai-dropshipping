@@ -1,0 +1,74 @@
+# Each service in services/ is built and tested with its own Gradle wrapper on the JDK from its toolchain (Java 25).
+# Tests start PostgreSQL and RabbitMQ through Testcontainers, which uses the Docker daemon of the runner.
+# aliexpress-exchange compiles only with the AliExpress Open Platform SDK jar, which is not in the repository
+# (services/aliexpress-exchange/libs/README.md). Its job downloads the jar from the ALIEXPRESS_SDK_URL secret
+# and is skipped with a notice when the secret is not set.
+name: services
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/**", ".github/workflows/services.yml"]
+  pull_request:
+    paths: ["services/**", ".github/workflows/services.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gradle:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [bff-ai-marketing, meta-ads-exchange, aliexpress-exchange]
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    env:
+      ALIEXPRESS_SDK_URL: ${{ secrets.ALIEXPRESS_SDK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check AliExpress SDK
+        id: sdk
+        run: |
+          if [ "${{ matrix.service }}" != "aliexpress-exchange" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          elif [ -f libs/aliexpress-gop-sdk.jar ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "$ALIEXPRESS_SDK_URL" ]; then
+            curl -fsSL "$ALIEXPRESS_SDK_URL" -o libs/aliexpress-gop-sdk.jar
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::ALIEXPRESS_SDK_URL is not set; aliexpress-exchange needs the AliExpress SDK jar and is not built."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.sdk.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.sdk.outputs.skip != 'true'
+
+      - name: Test
+        if: steps.sdk.outputs.skip != 'true'
+        run: ./gradlew --no-daemon test
+
+      - name: Build jar
+        if: steps.sdk.outputs.skip != 'true'
+        run: ./gradlew --no-daemon bootJar -x test
+
+      - name: Upload test reports
+        if: failure() && steps.sdk.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ matrix.service }}
+          path: services/${{ matrix.service }}/build/reports/tests/test
+          retention-days: 7

@@ -1,0 +1,195 @@
+spring:
+  application:
+    name: meta-ads-exchange
+  datasource:
+    url: jdbc:postgresql://localhost:5432/meta-ads
+    username: meta-ads
+    password: meta-ads
+    driver-class-name: org.postgresql.Driver
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:meta-ads}
+    password: ${RABBITMQ_PASSWORD:meta-ads}
+    publisher-confirm-type: ${RABBITMQ_PUBLISHER_CONFIRM_TYPE:correlated}
+    publisher-returns: ${RABBITMQ_PUBLISHER_RETURNS:true}
+    template:
+      mandatory: ${RABBITMQ_TEMPLATE_MANDATORY:true}
+    listener:
+      simple:
+        default-requeue-rejected: ${RABBITMQ_DEFAULT_REQUEUE_REJECTED:false}
+        retry:
+          enabled: ${RABBITMQ_LISTENER_RETRY_ENABLED:true}
+          max-attempts: ${RABBITMQ_LISTENER_RETRY_MAX_ATTEMPTS:3}
+          initial-interval: ${RABBITMQ_LISTENER_RETRY_INITIAL_INTERVAL:1000ms}
+          multiplier: ${RABBITMQ_LISTENER_RETRY_MULTIPLIER:2.0}
+          max-interval: ${RABBITMQ_LISTENER_RETRY_MAX_INTERVAL:10000ms}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/meta-ads}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    contexts: ${LIQUIBASE_CONTEXTS:app}
+
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:false}
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+    prometheus:
+      access: unrestricted
+  info:
+    env:
+      enabled: true
+    java:
+      enabled: true
+    os:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  tracing:
+    enabled: ${MANAGEMENT_TRACING_ENABLED:true}
+    sampling:
+      probability: ${MANAGEMENT_TRACING_SAMPLING_PROBABILITY:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},traceId=%X{traceId:-},spanId=%X{spanId:-}]"
+  # Stack traces from the Meta SDK carry Graph URLs with the account token (HttpURLConnection: "... for URL: ...access_token=EAA...").
+  # Mask it in every logged exception, so `kubectl logs` never shows a usable token.
+  exception-conversion-word: "%replace(%wEx){'(access_token|appsecret_proof)=[^&\\s\"]+', '$1=***'}"
+
+info:
+  app:
+    name: ${spring.application.name}
+    description: Meta Ads Exchange microservice
+    version: ${APP_VERSION:local}
+
+app:
+  quality-source:
+    url: ${META_QUALITY_SOURCE_URL:}
+    key: ${META_QUALITY_SOURCE_KEY:}
+  security:
+    enabled: ${APP_SECURITY_ENABLED:true}
+    user-id-claim: ${APP_SECURITY_USER_ID_CLAIM:sub}
+  rabbitmq:
+    exchange: ${APP_RABBITMQ_EXCHANGE:meta.ads.exchange}
+    dead-letter-exchange: ${APP_RABBITMQ_DEAD_LETTER_EXCHANGE:meta.ads.exchange.dlx}
+    campaign-launch-queue: ${APP_RABBITMQ_CAMPAIGN_LAUNCH_QUEUE:meta.ads.campaign-launch}
+    campaign-launch-routing-key: ${APP_RABBITMQ_CAMPAIGN_LAUNCH_ROUTING_KEY:meta.campaign.launch.requested}
+    campaign-launch-dead-letter-queue: ${APP_RABBITMQ_CAMPAIGN_LAUNCH_DLQ:meta.ads.campaign-launch.dlq}
+    campaign-launch-dead-letter-routing-key: ${APP_RABBITMQ_CAMPAIGN_LAUNCH_DLK:meta.campaign.launch.requested.dead}
+    full-launch-queue: ${APP_RABBITMQ_FULL_LAUNCH_QUEUE:meta.ads.full-launch}
+    full-launch-routing-key: ${APP_RABBITMQ_FULL_LAUNCH_ROUTING_KEY:meta.full.launch.requested}
+    full-launch-dead-letter-queue: ${APP_RABBITMQ_FULL_LAUNCH_DLQ:meta.ads.full-launch.dlq}
+    full-launch-dead-letter-routing-key: ${APP_RABBITMQ_FULL_LAUNCH_DLK:meta.full.launch.requested.dead}
+    meta-ads-command-queue: ${APP_RABBITMQ_META_ADS_COMMAND_QUEUE:meta.ads.commands}
+    meta-ads-command-routing-key: ${APP_RABBITMQ_META_ADS_COMMAND_ROUTING_KEY:meta.ads.command}
+    meta-ads-command-dead-letter-queue: ${APP_RABBITMQ_META_ADS_COMMAND_DLQ:meta.ads.commands.dlq}
+    meta-ads-command-dead-letter-routing-key: ${APP_RABBITMQ_META_ADS_COMMAND_DLK:meta.ads.command.dead}
+    publisher-confirm-timeout: ${APP_RABBITMQ_PUBLISHER_CONFIRM_TIMEOUT:PT5S}
+  outbox:
+    router-delay-ms: ${OUTBOX_ROUTER_DELAY_MS:5000}
+  alerts:
+    slack:
+      enabled: ${APP_ALERTS_SLACK_ENABLED:false}
+      webhook-url: ${APP_ALERTS_SLACK_WEBHOOK_URL:}
+    telegram:
+      enabled: ${APP_ALERTS_TELEGRAM_ENABLED:false}
+      bot-token: ${APP_ALERTS_TELEGRAM_BOT_TOKEN:}
+      chat-id: ${APP_ALERTS_TELEGRAM_CHAT_ID:}
+  product-catalog:
+    enabled: ${SUPABASE_PRODUCTS_ENABLED:false}
+    supabase-url: ${SUPABASE_URL:}
+    supabase-service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
+    default-product-url-template: ${SUPABASE_PRODUCT_URL_TEMPLATE:https://example.com/products/{productId}}
+  meta:
+    app-secret: ${META_APP_SECRET:}
+    app-id: ${META_APP_ID:}
+    api-version: ${META_API_VERSION:v25.0}
+    endpoint-base: ${META_API_ENDPOINT_BASE:https://graph.facebook.com}
+    video-endpoint-base: ${META_VIDEO_API_ENDPOINT_BASE:https://graph-video.facebook.com}
+    debug: ${META_API_DEBUG:false}
+    crash-report-enabled: ${META_API_CRASH_REPORT_ENABLED:false}
+    write-enabled: ${META_API_WRITE_ENABLED:false}
+    command-processing-timeout: ${META_ADS_COMMAND_PROCESSING_TIMEOUT:PT15M}
+    command-recovery-delay-ms: ${META_ADS_COMMAND_RECOVERY_DELAY_MS:60000}
+    full-launch-retry:
+      enabled: ${META_FULL_LAUNCH_RETRY_ENABLED:true}
+      delay-ms: ${META_FULL_LAUNCH_RETRY_DELAY_MS:60000}
+      batch-size: ${META_FULL_LAUNCH_RETRY_BATCH_SIZE:25}
+      max-attempts: ${META_FULL_LAUNCH_RETRY_MAX_ATTEMPTS:3}
+      initial-delay: ${META_FULL_LAUNCH_RETRY_INITIAL_DELAY:PT1M}
+      max-delay: ${META_FULL_LAUNCH_RETRY_MAX_DELAY:PT15M}
+    rate-limit:
+      enabled: ${META_RATE_LIMIT_ENABLED:true}
+      permits-per-minute: ${META_RATE_LIMIT_PERMITS_PER_MINUTE:30}
+      burst: ${META_RATE_LIMIT_BURST:10}
+      cooldown: ${META_RATE_LIMIT_COOLDOWN:PT30M}
+    conversions-retry:
+      enabled: ${META_CONVERSIONS_RETRY_ENABLED:true}
+      delay-ms: ${META_CONVERSIONS_RETRY_DELAY_MS:60000}
+      batch-size: ${META_CONVERSIONS_RETRY_BATCH_SIZE:50}
+      max-attempts: ${META_CONVERSIONS_RETRY_MAX_ATTEMPTS:3}
+      initial-delay: ${META_CONVERSIONS_RETRY_INITIAL_DELAY:PT1M}
+      max-delay: ${META_CONVERSIONS_RETRY_MAX_DELAY:PT15M}
+    campaign-refresh-enabled: ${META_CAMPAIGN_REFRESH_ENABLED:true}
+    campaign-refresh-delay-ms: ${META_CAMPAIGN_REFRESH_DELAY_MS:60000}
+    app-secret-proof-enabled: ${META_APP_SECRET_PROOF_ENABLED:true}
+    token-encryption-key: ${META_TOKEN_ENCRYPTION_KEY:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+    account-health-check:
+      enabled: ${META_ACCOUNT_HEALTH_CHECK_ENABLED:true}
+    account-health-check-delay-ms: ${META_ACCOUNT_HEALTH_CHECK_DELAY_MS:300000}
+    graph:
+      base-url: ${META_GRAPH_API_BASE_URL:https://graph.facebook.com/v25.0}
+      webhook-verify-token: ${META_WEBHOOK_VERIFY_TOKEN:}
+    webhook-processing:
+      enabled: ${META_WEBHOOK_PROCESSING_ENABLED:true}
+      delay-ms: ${META_WEBHOOK_PROCESSING_DELAY_MS:60000}
+      batch-size: ${META_WEBHOOK_PROCESSING_BATCH_SIZE:50}
+      max-attempts: ${META_WEBHOOK_PROCESSING_MAX_ATTEMPTS:3}
+      initial-delay: ${META_WEBHOOK_PROCESSING_INITIAL_DELAY:PT1M}
+      max-delay: ${META_WEBHOOK_PROCESSING_MAX_DELAY:PT15M}
+    audience-sync:
+      enabled: ${META_AUDIENCE_SYNC_ENABLED:true}
+      delay-ms: ${META_AUDIENCE_SYNC_DELAY_MS:300000}
+      batch-size: ${META_AUDIENCE_SYNC_BATCH_SIZE:50}
+      stale-after: ${META_AUDIENCE_SYNC_STALE_AFTER:PT6H}
+    catalog-sync:
+      enabled: ${META_CATALOG_SYNC_ENABLED:true}
+      delay-ms: ${META_CATALOG_SYNC_DELAY_MS:300000}
+      batch-size: ${META_CATALOG_SYNC_BATCH_SIZE:25}
+      stale-after: ${META_CATALOG_SYNC_STALE_AFTER:PT6H}
+    feed-upload-polling:
+      enabled: ${META_FEED_UPLOAD_POLLING_ENABLED:true}
+      delay-ms: ${META_FEED_UPLOAD_POLLING_DELAY_MS:300000}
+      batch-size: ${META_FEED_UPLOAD_POLLING_BATCH_SIZE:25}
+      stale-after: ${META_FEED_UPLOAD_POLLING_STALE_AFTER:PT1H}
+  storage:
+    endpoint: ${APP_STORAGE_ENDPOINT:http://localhost:9000}
+    access-key: ${APP_STORAGE_ACCESS_KEY:meta-ads}
+    secret-key: ${APP_STORAGE_SECRET_KEY:meta-ads-secret}
+    bucket: ${APP_STORAGE_BUCKET:meta-creatives}
+    temp-directory: ${APP_STORAGE_TEMP_DIRECTORY:./build/tmp/meta-assets}

@@ -1,0 +1,2 @@
+id,owner_user_id,name,meta_account_id,business_id,currency,timezone,pixel_id,encrypted_access_token,status,token_status,last_health_checked_at,last_error,created_at,updated_at
+9a61c623-6283-4b7d-a799-14372e7f0f03,test-user,Sandbox Meta Account,act_1000000000000011,,PLN,Europe/Warsaw,,v1:lPNbFPvulBuYI4Pp:FHG2MP0FPJdUtkRW8im176aByAi956dZMBbHbEkisfruHuzXE60thcY=,ACTIVE,UNKNOWN,,,2026-06-18T00:00:00,2026-06-18T00:00:00

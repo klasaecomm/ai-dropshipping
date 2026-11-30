@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 036-seed-test-meta-account-page-id
+      author: codex
+      context: test
+      runAlways: true
+      changes:
+        - update:
+            tableName: meta_accounts
+            columns:
+              - column:
+                  name: page_id
+                  value: "100000000000006"
+            where: id = '9a61c623-6283-4b7d-a799-14372e7f0f03'

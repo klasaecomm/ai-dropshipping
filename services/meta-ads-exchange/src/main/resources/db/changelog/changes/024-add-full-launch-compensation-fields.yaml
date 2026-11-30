@@ -1,0 +1,44 @@
+databaseChangeLog:
+  - changeSet:
+      id: 024-add-full-launch-compensation-fields
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_full_launch_requests
+            columns:
+              - column:
+                  name: meta_ad_set_ids_json
+                  type: text
+              - column:
+                  name: meta_creative_ids_json
+                  type: text
+              - column:
+                  name: meta_ad_ids_json
+                  type: text
+              - column:
+                  name: compensation_status
+                  type: varchar(64)
+                  defaultValue: NOT_REQUIRED
+                  constraints:
+                    nullable: false
+              - column:
+                  name: compensation_message
+                  type: varchar(4000)
+
+  - changeSet:
+      id: 024-refine-full-launch-compensation-json-types-h2
+      author: codex
+      dbms: h2
+      changes:
+        - modifyDataType:
+            tableName: meta_full_launch_requests
+            columnName: meta_ad_set_ids_json
+            newDataType: varchar(1000000)
+        - modifyDataType:
+            tableName: meta_full_launch_requests
+            columnName: meta_creative_ids_json
+            newDataType: varchar(1000000)
+        - modifyDataType:
+            tableName: meta_full_launch_requests
+            columnName: meta_ad_ids_json
+            newDataType: varchar(1000000)

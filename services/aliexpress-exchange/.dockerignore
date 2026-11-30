@@ -1,0 +1,13 @@
+# Dockerfile kopiuje wylacznie: gradlew, gradle/, settings.gradle, build.gradle, libs/, src/
+# (libs/ zawiera SDK AliExpress Open Platform, dlatego NIE jest tu wykluczone)
+.git
+.gitignore
+.DS_Store
+**/._*
+.idea/
+.gradle/
+build/
+docs/
+*.md
+*.http
+gradlew.bat

@@ -1,0 +1,34 @@
+{
+  "reference": {
+    "name": "Wzorzec opowieści: parowar do ubrań",
+    "spoken_text": "[confident] Wczoraj miałam rano rozmowę o pracę i oczywiście dopiero przy drzwiach zobaczyłam, że koszula jest cała pognieciona. Żelazko w szafie, deska za lodówką, a do wyjścia dziesięć minut. [sighs] No to wyciągam deskę, zahaczam o krzesło, krzesło ląduje na podłodze, a kot w panice ucieka pod łóżko. Ja stoję w samej koszulce i myślę, że chyba jednak pójdę w swetrze. W swetrze, w lipcu. [laughs]\n\n[confident] Wieczorem szukałam czegoś, żeby następnym razem nie robić z tego całej operacji, i trafiłam na taki mały parowar. Wieszasz koszulę na drzwiach, przesuwasz go od góry do dołu i po dwóch minutach jest gładka. Bez deski i bez rozkładania czegokolwiek. [warmly] Dziś rano zrobiłam to w czasie, kiedy grzała się woda na kawę, i jeszcze zdążyłam ją wypić. Kot nawet nie wyszedł spod koca. Link zostawiam pod filmem.",
+    "words": 130,
+    "duration_s": 45.6,
+    "wpm": 171.1,
+    "voice": "głos żeński",
+    "local_atempo": 1.15,
+    "why": "Pełna sytuacja, kolejne trudności wynikają z poprzednich, reakcje są częścią opowieści. Funkcja odpowiada na tę samą niedogodność, końcówka wraca do powodu zakupu."
+  },
+  "rejected": {
+    "text": "[chuckles] Koszula pognieciona… [short pause] więc wyjąłem to. [sighs] Żelazko mam, prasuje. Ale ta deska… [short pause] szukałem czegoś bez deski. Wlewam wodę, czekam chwilę, wieszam koszulę. [short pause] Przesuwam… [impressed] gładko. Kołnierz też. [laughs] A ja już ubrany przy drzwiach. [short pause] Zgasło, odkładam… [relieved] Zdążyłem. Pierwszy raz rano bez nerwów. [chuckles] Link do parowaru zostawiam pod filmem.",
+    "words": 45,
+    "duration_s": 22.5,
+    "wpm": 120,
+    "voice": "głos męski",
+    "why": "Mówienie hasłami: opis historii był pełny, ale tekst mowy skrócono do etykiet czynności. Nadmiar pauz i śmiechu; spokojne wykonanie zamiast żwawej wypowiedzi."
+  },
+  "accepted_phrasing": {
+    "spoken_text": "[cheerfully] W piątek miałem wesele kuzyna i byłem pewny, że garnitur jest gotowy, no bo odebrałem go z pralni i wszystko się zgadzało. [surprised] A wyciągam go z pokrowca, a tam przez całe plecy zagniecenie od wieszaka. [frustrated] I to mnie właśnie wkurza, że prasowanie marynarki to od razu ryzyko, bo albo materiał się błyszczy, albo dalej widać tę linię. [sighs] Chciałem to po prostu wygładzić i jechać. [confident] Znalazłem taki ręczny parowar, przeciągasz parą po materiale i zagniecenie schodzi. [warmly] Zdążyłem jeszcze na życzenia. Link jest pod filmem.",
+    "voice": "głos męski",
+    "model_id": "eleven_v4",
+    "words": 83,
+    "duration_s": 25.2,
+    "approved": [
+      "words",
+      "voice",
+      "emotional_style"
+    ],
+    "note": "Treść, głos i emocje przyjęte; do poprawy tylko frazowanie: wyraźniejsze przerwy po skończonej myśli i lepsza interpunkcja.",
+    "requested_refinement": "Zachować treść i wykonanie, poprawić tylko frazowanie. Energia w zdaniach zostaje; pomiędzy myślami potrzebny jest oddech. To przykład zaakceptowanego sposobu mówienia, nie historia do kopiowania dla innych produktów."
+  }
+}

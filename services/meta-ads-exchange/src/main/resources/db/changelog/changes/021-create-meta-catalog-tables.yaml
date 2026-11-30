@@ -1,0 +1,351 @@
+databaseChangeLog:
+  - changeSet:
+      id: 021-create-meta-catalogs
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_catalogs
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: business_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_catalog_id
+                  type: varchar(255)
+              - column:
+                  name: name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: vertical
+                  type: varchar(100)
+              - column:
+                  name: status
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_payload
+                  type: varchar(20000)
+              - column:
+                  name: response_payload
+                  type: varchar(20000)
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_catalogs
+            indexName: idx_meta_catalogs_owner_account
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+
+  - changeSet:
+      id: 021-create-meta-product-sets
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_product_sets
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: catalog_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_catalog_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_product_set_id
+                  type: varchar(255)
+              - column:
+                  name: name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: filter_json
+                  type: varchar(4000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_payload
+                  type: varchar(20000)
+              - column:
+                  name: response_payload
+                  type: varchar(20000)
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_product_sets
+            indexName: idx_meta_product_sets_owner_account_catalog
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+              - column:
+                  name: catalog_id
+
+  - changeSet:
+      id: 021-create-meta-product-feeds
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_product_feeds
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: catalog_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_catalog_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_product_feed_id
+                  type: varchar(255)
+              - column:
+                  name: name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: feed_url
+                  type: varchar(2000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: schedule_json
+                  type: varchar(4000)
+              - column:
+                  name: status
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_payload
+                  type: varchar(20000)
+              - column:
+                  name: response_payload
+                  type: varchar(20000)
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_product_feeds
+            indexName: idx_meta_product_feeds_owner_account_catalog
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+              - column:
+                  name: catalog_id
+
+  - changeSet:
+      id: 021-create-meta-catalog-products
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_catalog_products
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: catalog_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_catalog_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_product_item_id
+                  type: varchar(255)
+              - column:
+                  name: retailer_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: availability
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: condition
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: price
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: varchar(3)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: url
+                  type: varchar(2000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: image_url
+                  type: varchar(2000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: brand
+                  type: varchar(255)
+              - column:
+                  name: status
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_payload
+                  type: varchar(20000)
+              - column:
+                  name: response_payload
+                  type: varchar(20000)
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_catalog_products
+            indexName: idx_meta_catalog_products_owner_account_catalog
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+              - column:
+                  name: catalog_id

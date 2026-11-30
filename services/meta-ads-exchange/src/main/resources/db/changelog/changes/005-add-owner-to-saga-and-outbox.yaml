@@ -1,0 +1,51 @@
+databaseChangeLog:
+  - changeSet:
+      id: 007-add-owner-user-id-to-saga-instances-and-outbox-events
+      author: codex
+      changes:
+        - addColumn:
+            tableName: saga_instances
+            columns:
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  defaultValue: legacy-user
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: saga_instances
+            indexName: idx_saga_instances_owner
+            columns:
+              - column:
+                  name: owner_user_id
+        - createIndex:
+            tableName: saga_instances
+            indexName: idx_saga_instances_owner_status
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: status
+        - addColumn:
+            tableName: outbox_events
+            columns:
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  defaultValue: legacy-user
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: outbox_events
+            indexName: idx_outbox_events_owner
+            columns:
+              - column:
+                  name: owner_user_id
+        - createIndex:
+            tableName: outbox_events
+            indexName: idx_outbox_events_owner_status
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: status

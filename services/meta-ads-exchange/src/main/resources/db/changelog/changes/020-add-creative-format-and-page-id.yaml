@@ -1,0 +1,40 @@
+databaseChangeLog:
+  - changeSet:
+      id: 020-add-meta-account-page-id
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_accounts
+            columns:
+              - column:
+                  name: page_id
+                  type: varchar(255)
+
+  - changeSet:
+      id: 020-add-meta-creative-format-fields
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_creatives
+            columns:
+              - column:
+                  name: asset_ids_json
+                  type: varchar(2000)
+              - column:
+                  name: format
+                  type: varchar(64)
+                  defaultValue: SINGLE_IMAGE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: object_story_spec_json
+                  type: varchar(8000)
+              - column:
+                  name: instant_experience_id
+                  type: varchar(255)
+              - column:
+                  name: product_catalog_id
+                  type: varchar(255)
+              - column:
+                  name: product_set_id
+                  type: varchar(255)

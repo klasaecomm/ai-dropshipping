@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - changeSet:
+      id: 035-add-conversions-source-fields
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_conversions_events
+            columns:
+              - column:
+                  name: event_source_type
+                  type: varchar(50)
+                  defaultValue: PIXEL
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_source_channel
+                  type: varchar(50)
+                  defaultValue: SERVER
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_conversions_events
+            indexName: idx_meta_conversions_dedup_monitor
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+              - column:
+                  name: pixel_id
+              - column:
+                  name: event_name
+              - column:
+                  name: event_id
+              - column:
+                  name: event_source_channel

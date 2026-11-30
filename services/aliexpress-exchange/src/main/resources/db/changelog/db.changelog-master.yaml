@@ -1,0 +1,423 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-product-aliexpress-mappings
+      author: codex
+      changes:
+        - createTable:
+            tableName: product_aliexpress_mappings
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: local_product_id
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_product_aliexpress_mappings_local_product_id
+              - column:
+                  name: ali_express_product_id
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ali_express_sku_id
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: idx_product_aliexpress_mappings_ali_express_product_id
+            tableName: product_aliexpress_mappings
+            columns:
+              - column:
+                  name: ali_express_product_id
+  - changeSet:
+      id: 002-create-product-aliexpress-sources
+      author: codex
+      changes:
+        - createTable:
+            tableName: product_aliexpress_sources
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: local_product_id
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source_type
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: priority
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ali_express_product_id
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ali_express_sku_id
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: logistics_service_name
+                  type: VARCHAR(255)
+              - column:
+                  name: enabled
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: notes
+                  type: VARCHAR(2000)
+        - addUniqueConstraint:
+            tableName: product_aliexpress_sources
+            columnNames: local_product_id, priority
+            constraintName: uk_product_aliexpress_sources_local_priority
+        - createIndex:
+            indexName: idx_product_aliexpress_sources_local_product_id
+            tableName: product_aliexpress_sources
+            columns:
+              - column:
+                  name: local_product_id
+        - createIndex:
+            indexName: idx_product_aliexpress_sources_ali_express_product_id
+            tableName: product_aliexpress_sources
+            columns:
+              - column:
+                  name: ali_express_product_id
+        - sql:
+            splitStatements: false
+            sql: |
+              INSERT INTO product_aliexpress_sources (
+                local_product_id,
+                source_type,
+                priority,
+                ali_express_product_id,
+                ali_express_sku_id,
+                enabled
+              )
+              SELECT
+                local_product_id,
+                'PRIMARY',
+                1,
+                ali_express_product_id,
+                ali_express_sku_id,
+                TRUE
+              FROM product_aliexpress_mappings
+              WHERE NOT EXISTS (
+                SELECT 1
+                FROM product_aliexpress_sources s
+                WHERE s.local_product_id = product_aliexpress_mappings.local_product_id
+              )
+  - changeSet:
+      id: 003-create-aliexpress-oauth-tokens
+      author: codex
+      changes:
+        - createTable:
+            tableName: aliexpress_oauth_tokens
+            columns:
+              - column:
+                  name: token_key
+                  type: VARCHAR(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: access_token
+                  type: VARCHAR(2048)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: refresh_token
+                  type: VARCHAR(2048)
+              - column:
+                  name: access_token_expires_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: refresh_token_expires_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: account
+                  type: VARCHAR(255)
+              - column:
+                  name: account_platform
+                  type: VARCHAR(255)
+              - column:
+                  name: seller_id
+                  type: VARCHAR(255)
+              - column:
+                  name: user_id
+                  type: VARCHAR(255)
+              - column:
+                  name: raw_response
+                  type: TEXT
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 004-align-h2-oauth-raw-response-type
+      author: codex
+      dbms: h2
+      changes:
+        - modifyDataType:
+            tableName: aliexpress_oauth_tokens
+            columnName: raw_response
+            newDataType: VARCHAR(1048576)
+  - changeSet:
+      id: 005-create-aliexpress-external-order-ids-postgresql
+      author: codex
+      dbms: postgresql
+      changes:
+        - createTable:
+            tableName: aliexpress_external_order_ids
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 006-create-aliexpress-external-order-ids-h2
+      author: codex
+      dbms: h2
+      changes:
+        - createTable:
+            tableName: aliexpress_external_order_ids
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: RANDOM_UUID()
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 007-create-product-aliexpress-shipping-options
+      author: codex
+      changes:
+        - createTable:
+            tableName: product_aliexpress_shipping_options
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: source_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: local_product_id
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ali_express_product_id
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ali_express_sku_id
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: country_iso_code
+                  type: VARCHAR(2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: quantity
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: option_order
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: service_name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: estimated_delivery_time
+                  type: VARCHAR(255)
+              - column:
+                  name: freight_amount
+                  type: DECIMAL(19, 4)
+              - column:
+                  name: freight_currency
+                  type: VARCHAR(3)
+              - column:
+                  name: error_code
+                  type: VARCHAR(255)
+              - column:
+                  name: error_description
+                  type: VARCHAR(1000)
+              - column:
+                  name: refreshed_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: product_aliexpress_shipping_options
+            indexName: idx_ae_shipping_options_source_country_quantity
+            columns:
+              - column:
+                  name: source_id
+              - column:
+                  name: country_iso_code
+              - column:
+                  name: quantity
+        - createIndex:
+            tableName: product_aliexpress_shipping_options
+            indexName: idx_ae_shipping_options_local_product
+            columns:
+              - column:
+                  name: local_product_id
+  - changeSet:
+      id: 008-create-aliexpress-order-commands
+      author: codex
+      changes:
+        - createTable:
+            tableName: aliexpress_order_commands
+            columns:
+              - column:
+                  name: external_order_id
+                  type: VARCHAR(128)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: request_fingerprint
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ali_express_order_id
+                  type: VARCHAR(128)
+              - column:
+                  name: raw_response
+                  type: VARCHAR(1000000)
+              - column:
+                  name: last_error
+                  type: VARCHAR(2000)
+              - column:
+                  name: attempt_count
+                  type: INTEGER
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: aliexpress_order_commands
+            indexName: idx_aliexpress_order_commands_status_updated
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: updated_at
+  - changeSet:
+      id: 009-shipping-options-unit-cost
+      author: claude
+      changes:
+        # Koszt własny wariantu zapisujemy razem z wyceną wysyłki, żeby obie
+        # liczby pochodziły z jednej chwili. Bez tego sklep liczył próg
+        # opłacalności z ceny wpisanej kiedyś ręcznie w karcie produktu.
+        - addColumn:
+            tableName: product_aliexpress_shipping_options
+            columns:
+              - column:
+                  name: unit_cost_amount
+                  type: DECIMAL(19, 4)
+              - column:
+                  name: unit_cost_currency
+                  type: VARCHAR(3)
+  - changeSet:
+      id: 010-product-source-mutation-locks
+      author: codex
+      changes:
+        - createTable:
+            tableName: product_aliexpress_source_locks
+            columns:
+              - column:
+                  name: local_product_id
+                  type: VARCHAR(255)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+  - changeSet:
+      id: 011-oauth-single-use-authorizations
+      author: codex
+      changes:
+        - createTable:
+            tableName: aliexpress_oauth_authorizations
+            columns:
+              - column:
+                  name: state_hash
+                  type: VARCHAR(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: expires_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: consumed_at
+                  type: TIMESTAMP WITH TIME ZONE

@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 051-automation-execution-recovery
+      author: codex
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE automation_action_executions ADD COLUMN execution_meta_account_id varchar(255);
+              ALTER TABLE automation_action_executions ADD COLUMN recovery_evidence_json text;

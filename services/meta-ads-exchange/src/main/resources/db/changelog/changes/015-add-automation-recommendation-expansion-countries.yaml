@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 015-add-automation-recommendation-expansion-countries
+      author: codex
+      changes:
+        - addColumn:
+            tableName: automation_recommendations
+            columns:
+              - column:
+                  name: expansion_country_codes
+                  type: varchar(1000)

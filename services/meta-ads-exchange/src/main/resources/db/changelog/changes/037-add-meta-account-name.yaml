@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 037-add-meta-account-name
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_accounts
+            columns:
+              - column:
+                  name: meta_account_name
+                  type: varchar(255)

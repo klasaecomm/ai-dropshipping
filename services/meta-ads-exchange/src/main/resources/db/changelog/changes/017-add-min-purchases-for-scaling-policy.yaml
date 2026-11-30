@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 017-add-min-purchases-for-scaling-policy
+      author: codex
+      changes:
+        - addColumn:
+            tableName: automation_policies
+            columns:
+              - column:
+                  name: min_purchases_for_scaling
+                  type: bigint

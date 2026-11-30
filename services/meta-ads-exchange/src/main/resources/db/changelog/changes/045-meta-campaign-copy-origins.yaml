@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: 045-meta-campaign-copy-origins
+      author: codex
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE meta_campaign_copy_origins (
+                meta_account_id uuid NOT NULL,
+                owner_user_id varchar(255) NOT NULL,
+                copied_campaign_id varchar(255) NOT NULL,
+                source_campaign_id varchar(255) NOT NULL,
+                verified_at timestamp with time zone NOT NULL,
+                PRIMARY KEY (meta_account_id,copied_campaign_id),
+                CONSTRAINT chk_distinct_copy_origin CHECK (copied_campaign_id <> source_campaign_id)
+              );

@@ -1,0 +1,111 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:meta-ads-exchange-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 100ms
+          multiplier: 2.0
+          max-interval: 1000ms
+      direct:
+        auto-startup: false
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    contexts: app,test
+
+management:
+  tracing:
+    enabled: false
+
+app:
+  security:
+    enabled: false
+    user-id-claim: sub
+  rabbitmq:
+    exchange: meta.ads.exchange.test
+    dead-letter-exchange: meta.ads.exchange.test.dlx
+    campaign-launch-queue: meta.ads.campaign-launch.test
+    campaign-launch-routing-key: meta.campaign.launch.requested.test
+    campaign-launch-dead-letter-queue: meta.ads.campaign-launch.test.dlq
+    campaign-launch-dead-letter-routing-key: meta.campaign.launch.requested.test.dead
+    full-launch-queue: meta.ads.full-launch.test
+    full-launch-routing-key: meta.full.launch.requested.test
+    full-launch-dead-letter-queue: meta.ads.full-launch.test.dlq
+    full-launch-dead-letter-routing-key: meta.full.launch.requested.test.dead
+    meta-ads-command-queue: meta.ads.commands.test
+    meta-ads-command-routing-key: meta.ads.command.test
+    meta-ads-command-dead-letter-queue: meta.ads.commands.test.dlq
+    meta-ads-command-dead-letter-routing-key: meta.ads.command.test.dead
+    publisher-confirm-timeout: PT0S
+  outbox:
+    router-delay-ms: 60000
+  meta:
+    access-token:
+    app-secret:
+    app-id:
+    ad-account-id:
+    api-version: v25.0
+    endpoint-base: https://graph.facebook.com
+    video-endpoint-base: https://graph-video.facebook.com
+    debug: false
+    crash-report-enabled: false
+    write-enabled: false
+    token-encryption-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    account-health-check-delay-ms: 60000
+    full-launch-retry:
+      enabled: false
+      delay-ms: 60000
+      batch-size: 25
+      max-attempts: 3
+      initial-delay: PT1M
+      max-delay: PT15M
+    conversions-retry:
+      enabled: false
+      delay-ms: 60000
+      batch-size: 50
+      max-attempts: 3
+      initial-delay: PT1M
+      max-delay: PT15M
+    webhook-processing:
+      enabled: false
+      delay-ms: 60000
+      batch-size: 50
+      max-attempts: 3
+      initial-delay: PT1M
+      max-delay: PT15M
+    audience-sync:
+      enabled: false
+      delay-ms: 300000
+      batch-size: 50
+      stale-after: PT6H
+    catalog-sync:
+      enabled: false
+      delay-ms: 300000
+      batch-size: 25
+      stale-after: PT6H
+    feed-upload-polling:
+      enabled: false
+      delay-ms: 300000
+      batch-size: 25
+      stale-after: PT1H
+  storage:
+    endpoint: http://localhost:9000
+    access-key: meta-ads
+    secret-key: meta-ads-secret
+    bucket: meta-creatives
+    temp-directory: ./build/tmp/meta-assets-test

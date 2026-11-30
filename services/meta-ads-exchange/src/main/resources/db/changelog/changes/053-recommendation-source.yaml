@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 053-recommendation-source
+      author: claude
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE automation_recommendations ADD COLUMN source varchar(32) NOT NULL DEFAULT 'RULE_ENGINE';

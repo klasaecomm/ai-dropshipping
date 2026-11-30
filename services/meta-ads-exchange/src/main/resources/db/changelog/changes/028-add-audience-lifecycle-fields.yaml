@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - changeSet:
+      id: 028-add-audience-lifecycle-fields
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_audiences
+            columns:
+              - column:
+                  name: description
+                  type: varchar(1000)
+              - column:
+                  name: operation_status
+                  type: varchar(255)
+              - column:
+                  name: delivery_status
+                  type: varchar(255)
+              - column:
+                  name: approximate_count
+                  type: bigint
+              - column:
+                  name: last_synced_at
+                  type: timestamp with time zone
+              - column:
+                  name: deleted_at
+                  type: timestamp with time zone
+        - createIndex:
+            tableName: meta_audiences
+            indexName: idx_meta_audiences_meta_audience_id
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+              - column:
+                  name: meta_audience_id

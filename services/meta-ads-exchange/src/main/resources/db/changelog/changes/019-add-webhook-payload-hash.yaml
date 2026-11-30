@@ -1,0 +1,19 @@
+databaseChangeLog:
+  - changeSet:
+      id: 019-add-webhook-payload-hash
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_webhook_events
+            columns:
+              - column:
+                  name: payload_sha256
+                  type: varchar(64)
+        - createIndex:
+            tableName: meta_webhook_events
+            indexName: idx_meta_webhook_events_payload_sha256_status
+            columns:
+              - column:
+                  name: payload_sha256
+              - column:
+                  name: verification_status

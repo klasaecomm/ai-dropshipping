@@ -1,0 +1,2921 @@
+= Meta Ads Exchange Documentation
+:toc:
+:toclevels: 3
+:sectnums:
+
+== Overview
+
+Meta Ads Exchange is a Spring Boot service integrating with Meta Marketing API via the Meta Business SDK.
+
+The application is being shaped as a backend for:
+
+* campaign launching from presets
+* creative and campaign automation
+* frontend read models for Meta account data
+* account-scoped Meta account/token management
+* targeting search and creative asset upload
+* performance rule evaluation
+* safe asynchronous write execution through transactional outbox and saga orchestration
+
+== Implementation Summary
+
+This section describes what has been implemented so far and what each part currently means in the codebase.
+
+The current implementation is an MVP backend foundation for Meta Ads automation. It manages owner-scoped Meta accounts with encrypted tokens, reads account advertising data, uploads creative assets from MinIO, creates single-image, single-video and carousel ad creatives, executes a full campaign/adset/creative/ad launch flow, processes RabbitMQ command messages idempotently with DB-backed `metaAccountId`, and evaluates marketing performance snapshots against rule thresholds.
+
+It is not yet a production-ready automated media-buying system. Some modules are implemented as executable write flows, some are recommendation-only, and some still require the separate BFF/frontend, AI, commerce/order or compliance integrations.
+
+=== Completed Work
+
+[cols="1,3,3", options="header"]
+|===
+|Step
+|Area
+|What was completed
+
+|1
+|Spring Boot backend foundation
+|Created the service structure around Spring Boot, Web MVC, Data JPA, Actuator, PostgreSQL runtime support, H2 test support and Gradle build configuration.
+
+|2
+|Meta Business SDK configuration
+|Added `MetaBusinessSdkProperties` and account-scoped SDK context creation. Meta SDK `APIContext` and `AdAccount` are created from encrypted `meta_accounts` tokens, not global environment access tokens.
+
+|3
+|Sandbox/test environment configuration
+|Added test profile variables using `META_TEST_*` names. The test profile can enable Meta writes independently from production and seeds a local sandbox account record for mock-token development.
+
+|4
+|Meta account connectivity check
+|Added account-scoped `POST /api/meta/accounts/{id}/health-check`, which verifies the encrypted-token account configuration.
+
+|5
+|Meta read API
+|Added account-scoped read endpoints for campaigns, ad sets, ads and campaign insights.
+
+|5a
+|Meta campaign cache
+|Added local Meta read-model storage and a scheduled one-minute refresh that reads paginated campaigns, ad sets, ads and daily campaign insights from Meta API and upserts them by stable Meta ids.
+
+|6
+|Campaign launcher MVP
+|Added an asynchronous campaign launch endpoint. It accepts a campaign name and preset, stores a durable request, and later creates a paused Meta campaign.
+
+|7
+|Transactional outbox with RabbitMQ transport
+|Added durable outbox persistence and a scheduled router that publishes pending events to RabbitMQ.
+
+|8
+|Saga orchestration
+|Added a `CAMPAIGN_LAUNCH` saga and RabbitMQ listener that track launch progress from request acceptance through Meta campaign creation.
+
+|9
+|Automation rule engine
+|Added rule evaluation for spend guard, budget cuts, kill rules, scaling rules and creative fatigue detection.
+
+|10
+|Marketing metrics model
+|Added domain metrics for CPA, AOV, MER, ROAS, CVR, gross margin, contribution margin, refund rate, chargeback rate and related performance inputs.
+
+|11
+|Liquibase migrations
+|Added Liquibase and the first changelog creating `meta_campaign_launch_requests`, `outbox_events` and `saga_instances`.
+
+|12
+|Documentation
+|Added README and this AsciiDoc documentation covering architecture, configuration, endpoints, outbox flow, saga behavior and current implementation status.
+
+|13
+|Tests
+Added tests for rule engine behavior, Meta documentation contracts, Command Center module coverage, metrics, token safety, RabbitMQ idempotency/recovery, saga request persistence and outbox dispatch.
+
+|14
+|Local queue infrastructure
+|Added RabbitMQ to `docker-compose.yml` with the management UI exposed on port `15672` and AMQP exposed on port `5672`.
+
+|15
+|Meta ads command consumer
+|Added a RabbitMQ command queue consumer that can create campaigns, pause ad sets, update ad set daily budgets and pause ads.
+
+|16
+|Keycloak user ownership
+|Added OAuth2 Resource Server security, Keycloak JWT user resolution, owner tracking for launch requests and per-user idempotency for queue commands.
+
+|17
+|Observability
+|Added Prometheus metrics exposure, OpenTelemetry OTLP tracing export, trace/span ids in logs, and local Prometheus, Tempo and Grafana Docker Compose services.
+
+|18
+|Meta account write model
+|Added `meta_accounts` as the owner-scoped source of truth for Meta account ids and AES-GCM encrypted access tokens. API responses do not expose token fields.
+
+|19
+|Keycloak roles
+|Added realm roles `META_ADS_ADMIN`, `META_ADS_BUYER`, `META_ADS_VIEWER` and `META_ADS_SYSTEM`, plus JWT realm role mapping to Spring `ROLE_*` authorities.
+
+|20
+|Meta account API and health checks
+|Added account create/list/get/deactivate endpoints and manual plus scheduled health checks every 5 minutes.
+
+|21
+|Targeting search API
+|Added account-scoped interest search through Meta SDK targeting search.
+
+|22
+|MinIO and creative assets
+|Added MinIO to Docker Compose, S3-compatible configuration, `meta_assets`, and image/video upload-from-storage endpoints.
+
+|23
+|AdCreative and full launch flow
+|Added `meta_creatives`, creative creation, `meta_full_launch_requests`, and a full campaign -> ad set -> creative -> ad flow with per-step status/error tracking. Creative landing URLs are validated as absolute `http`/`https` URLs and CTA values are normalized/validated as Meta call-to-action tokens.
+
+|24
+|Idempotent queue commands with recovery
+|RabbitMQ commands are deduplicated by `(owner_user_id, idempotency_key)`. Stale `PROCESSING` executions are marked `FAILED` by a scheduler after `app.meta.command-processing-timeout`.
+
+|25
+|Lombok and MapStruct cleanup
+|Lombok is used for JPA getters, protected no-args constructors and constructor injection. MapStruct maps entities/application DTOs to HTTP responses.
+
+|26
+|Command Center backend
+|Added quality/cohort ingest, durable recommendations, approve/reject workflow, action execution audit, alert deliveries and dashboard read APIs for BFF.
+
+|27
+|Growth integrations MVP
+|Added Meta Webhooks receiver, Conversions API send/audit, Custom Audience create/user upload and Lookalike Audience create endpoints.
+|===
+
+=== Status Legend
+
+[cols="1,4", options="header"]
+|===
+|Status
+|Meaning
+
+|DONE
+|Implemented in this microservice and covered by automated tests or contract tests where practical.
+
+|DONE_BACKEND
+|Backend/API/storage exists here. UI composition or source-data ownership lives outside this microservice.
+
+|PARTIAL
+|A working slice exists, but important variants, orchestration or production hardening are still missing.
+
+|EXTERNAL_REQUIRED
+|This service has a contract or storage/API for it, but the real source data or UI belongs to another service.
+
+|NOT_IMPLEMENTED
+|No meaningful implementation in this repository yet.
+|===
+
+=== Current Functionality Inventory
+
+[cols="2,2,5", options="header"]
+|===
+|Area
+|Status
+|Implemented behavior
+
+|HTTP security
+|DONE
+|OAuth2 Resource Server validates Keycloak JWTs when `app.security.enabled=true`. Realm roles are mapped from `realm_access.roles` into Spring `ROLE_*` authorities.
+
+|Owner scoping
+|DONE
+|Launch requests, saga instances, outbox events, queue command executions, Meta accounts, assets and creatives store `owner_user_id`.
+
+|Meta account management
+|DONE
+|`POST/GET/DELETE /api/meta/accounts...` supports owner-scoped Meta account CRUD. Tokens are encrypted with AES-GCM and never returned by API DTOs.
+
+|Token health checks
+|DONE
+|Manual account health check endpoint and `MetaAccountHealthCheckScheduler` update `status`, `token_status`, `last_health_checked_at` and `last_error`. Scheduled checks isolate unexpected runtime failures per account, so one broken token/configuration does not stop checks for other active accounts.
+
+|Read-model refresh
+|DONE
+|`MetaCampaignRefreshScheduler` refreshes campaigns, ad sets, ads and daily campaign insights for active `meta_accounts` every minute by default and upserts local rows.
+
+|Targeting search
+|DONE
+|Account-scoped interest search uses Meta SDK targeting search with `adinterest`.
+
+|Asset upload
+|DONE
+|Image/video upload endpoints read objects from MinIO/S3-compatible storage and upload them to Meta as `AdImage`/`AdVideo`.
+
+|Creative creation
+|DONE_BACKEND
+|Single-image, single-video, carousel, collection and DPA catalog `AdCreative` creation is implemented. Placement customization rules are supported for placement-specific creative variants.
+
+|Full launch executor
+|DONE_BACKEND
+|`POST /api/meta/accounts/{accountId}/launch/full` creates campaign, ad sets, creatives and ads with step status. It can optionally publish the created objects after ad creation. Async accepted execution through transactional outbox and RabbitMQ is implemented. HTTP launch requests are idempotent by owner/account/idempotencyKey when a key is provided. Failed launches store created Meta object IDs and compensate by pausing created ads, ad sets and campaign. Retries reuse stored campaign/adset/creative/ad IDs instead of recreating completed earlier steps, and the retry scheduler re-enqueues due failed requests with backoff.
+
+|Meta API rate limiting
+|DONE_BACKEND
+|Added an in-memory per-account token bucket around Meta SDK calls for health checks, campaign/adset/ad reads and writes, targeting search, asset uploads, creative creation, full launch and automation command execution. The limiter also opens a per-account cooldown when Meta returns request-limit errors such as Graph API `code=17`.
+
+|RabbitMQ command consumer
+|DONE
+|`meta.ads.commands` supports campaign creation, ad/adset pause, adset budget changes, country expansion and creative rotation. Commands require `metaAccountId` and use encrypted DB tokens.
+
+|Command idempotency
+|DONE
+|Commands use `(owner_user_id, idempotency_key)` as the business-effect key. Different `eventId` values with the same key do not repeat the effect.
+
+|Command recovery
+|DONE
+|`MetaAdsCommandRecoveryScheduler` marks stale `PROCESSING` command executions as `FAILED`.
+
+|Automation rule engine
+|DONE
+|`POST /api/automation/rules/evaluate` returns recommendations for stop-loss, budget cut, kill, scaling and creative fatigue. The utility automation endpoints require one of the Meta Ads realm roles. Account-scoped durable evaluation is available under `/api/meta/accounts/{accountId}/automation/evaluate`.
+
+|Command Center durable workflow
+|DONE_BACKEND
+|Quality/cohort ingest, persisted recommendations, approve/reject, action execution audit and dashboard endpoints are implemented in this microservice.
+
+|Observability
+|DONE
+|Actuator/Prometheus metrics, OTLP traces to Tempo and `traceId/spanId` log correlation are configured.
+
+|Local infrastructure
+|DONE
+|Docker Compose starts PostgreSQL, Keycloak, RabbitMQ, MinIO, Tempo, Prometheus and Grafana.
+
+|AI brief/creative generation
+|NOT_IMPLEMENTED
+|`generate-campaign-brief` and `generate-meta-creative` are outside this service for now.
+
+|BFF dashboard and wizard
+|EXTERNAL_REQUIRED
+|This microservice exposes BFF-ready APIs. A separate `bff-ai-marketing` facade exists, but the actual operator UI/wizard screens are outside this repository.
+
+|Commerce attribution
+|DONE_BACKEND
+|HTTP ingest endpoints and read models exist. Orders, refunds, chargebacks, delivery complaints, support tickets and cash conversion cycle are still sourced from external commerce/support services.
+
+|Meta webhooks
+|DONE_BACKEND
+|Public webhook verification and event receiver are implemented. Events are persisted in `meta_webhook_events` with payload SHA-256 replay detection. Accepted webhook events are processed by `MetaWebhookProcessingScheduler` with retry/backoff metadata and `DEAD_LETTER` status after exhausted attempts. App subscription management is implemented through the Meta `/subscriptions` edge and audited locally. Generic Meta `entry[].changes[]` payloads are parsed into `meta_webhook_changes` with database-backed idempotency; campaign, ad set and ad changes update known read-model rows immediately.
+
+|Meta Conversions API
+|DONE_BACKEND
+|Single-event, batch and offline-dataset CAPI send/audit are implemented under account-scoped endpoints. Already sent events are locally idempotent by owner/account/source/event name/event id. Failed events store retry metadata and `MetaConversionsRetryScheduler` retries due events with backoff. A deduplication report groups browser/server/offline events by event id so the BFF can monitor browser-server coverage; richer Events Manager diagnostics remain external.
+
+|Custom Audiences / Lookalike Audiences
+|DONE_BACKEND
+|Custom Audience create, update, delete, manual status sync, scheduled status sync, user upload and Lookalike single/batch create endpoints are implemented with local audit tables. Generic update/delete/sync endpoints work for stored Lookalike audiences as well.
+|===
+
+=== Functional Status Against Requested Modules
+
+[cols="2,2,5", options="header"]
+|===
+|Module
+|Current status
+|Current implementation
+
+|Campaign launcher
+|DONE
+|`POST /api/meta/accounts/{accountId}/launch/full` performs account-scoped campaign -> ad set -> creative -> ad launch with step tracking.
+
+|Creative uploader
+|DONE
+|`meta_assets` stores owner/account/object metadata. Image/video upload-from-storage reads MinIO objects and uploads them to Meta as `AdImage` or `AdVideo`.
+
+|Budget rules
+|DONE
+|The durable recommendation workflow stores budget cut/increase recommendations. Approved recommendations execute account-scoped Meta budget changes.
+
+|Kill rules
+|DONE
+|The rule engine persists weak-adset pause recommendations when contribution margin is unhealthy or both Meta ROAS and MER are below threshold. Approved recommendations execute `PAUSE_ADSET`.
+
+|Scaling rules
+|DONE
+|The rule engine identifies winners only when ROAS, refund-adjusted ROAS, contribution margin, minimum CTR, purchases, refund rate, chargeback rate, support burden, delivery complaints and cash cycle are healthy.
+
+|Country expansion
+|DONE
+|Healthy winners can create an `EXPAND_COUNTRIES` recommendation when `automation/evaluate` receives `expansionCountryCodes`. Approved expansion recommendations can create a paused country-expansion campaign with ad sets per country and an existing creative.
+
+|Creative fatigue detector
+|DONE
+|The rule engine compares current and previous CTR or ROAS, persists `ROTATE_CREATIVE`, and approved actions rotate to a provided existing creative id.
+
+|Alert system
+|DONE
+|Slack/Telegram alert attempts are persisted as `SENT`, `FAILED` or `SKIPPED` when webhooks are disabled. Long alert messages/errors are truncated to database limits before persistence.
+
+|Spend guard
+|DONE
+|The rule engine emits `STOP_LOSS` and `PAUSE_AD_SET`; approved recommendations execute pause actions and create alerts.
+
+|Attribution dashboard
+|DONE_BACKEND
+|Command Center backend APIs expose MER, ROAS, CPA, AOV, CVR, contribution margin and refund-adjusted ROAS for BFF dashboards.
+
+|Cohort tracking
+|DONE_BACKEND
+|HTTP ingest persists cohort quality data and scaling can be blocked when cohorts are unhealthy.
+
+|Refund-adjusted ROAS
+|DONE_BACKEND
+|Refund-adjusted ROAS is computed from ingested refund and chargeback rates and is used as a scaling gate, not only as a dashboard metric. External systems still own source data.
+|===
+
+=== Spec Coverage vs meta-ads-full.docx
+
+[cols="2,2,5", options="header"]
+|===
+|Area
+|Status
+|Notes
+
+|BFF dashboard
+|EXTERNAL_REQUIRED
+|Dashboard remains outside this microservice by design. This service exposes read/write APIs for BFF. A separate `bff-ai-marketing` facade proxies and aggregates these APIs for the frontend.
+
+|Wizard data from Meta Ads
+|PARTIAL
+|Targeting interest search and account-scoped Meta access are implemented. Full wizard composition and UX state belong to BFF/frontend.
+
+|Meta accounts table
+|DONE
+|`meta_accounts` stores owner, Meta account id, business id, pixel id, optional page id for video/carousel creatives, status, token health and encrypted access token.
+
+|Tokens in DB instead of env
+|DONE
+|All active Meta API operations use encrypted DB tokens from `meta_accounts`; env access-token/ad-account-id configuration has been removed.
+
+|Role model
+|DONE
+|Keycloak roles and realm-role mapping are implemented.
+
+|Token health scheduler
+|DONE
+|`MetaAccountHealthCheckScheduler` runs every 5 minutes by default outside the `test` profile. The `test` profile disables it by default so local seeded accounts do not trigger Meta API calls. Unexpected runtime failures for one account are logged and isolated; the scheduler continues with remaining active accounts.
+
+|Meta search API
+|DONE
+|`GET /api/meta/accounts/{accountId}/targeting/search?type=adinterest&q=...`.
+
+|Account-scoped campaign management
+|DONE
+|BFF-facing endpoints list account campaigns, campaign ad sets, campaign ads and campaign insights, and allow buyer/admin updates for campaign status/name/budgets, ad set status/name/budgets and ad status/name.
+
+|Image/video upload from MinIO
+|DONE
+|MinIO is configured locally, assets are persisted and uploaded through Meta SDK.
+
+|Creatives and ads write model
+|PARTIAL
+|Single-image, single-video, carousel, collection and DPA catalog `AdCreative` creation is implemented. Placement customization rules are available for placement-specific variants.
+
+|Full launch saga
+|DONE_BACKEND
+|Full flow has DB request, step tracking, optional publish, synchronous HTTP execution and async accepted execution through transactional outbox plus RabbitMQ. It supports optional idempotency keys, timeout recovery for stale `PROCESSING` requests, compensation by pausing created Meta objects after failed launch, resume from stored Meta IDs on retry and automatic backoff retry scheduling.
+
+|Product/brand integration
+|DONE
+|The service stores only `productId` and `brandId` references. Product/brand data ownership remains in another service.
+
+|Slack/Telegram alerts
+|DONE
+|Optional Slack and Telegram delivery is implemented. If webhook/bot configuration is missing, deliveries are persisted as `SKIPPED`. Long Meta/API error text is truncated before storing the audit row.
+
+|Commerce attribution/cohorts/refund reconciliation
+|DONE_BACKEND
+|HTTP ingest persists order-quality, refund, chargeback, support, delivery and cash-cycle signals. External commerce/support systems still own and push the source data.
+|===
+
+=== Implementation Stages
+
+[cols="2,2,5", options="header"]
+|===
+|Stage
+|Current state
+|What is in this stage
+
+|Foundation
+|DONE
+|Spring Boot service, local Docker Compose infrastructure, PostgreSQL schema migrations, security, Keycloak role mapping, OpenTelemetry/Prometheus/Grafana/Tempo configuration.
+
+|Meta account and token management
+|DONE
+|`meta_accounts` is the source of truth. Tokens are AES-GCM encrypted and hidden from API responses. Manual and scheduled health checks are implemented.
+
+|Meta read model
+|DONE
+|Campaigns, ad sets, ads and campaign insights can be read account-scope from Meta and refreshed every minute into local tables.
+
+|Creative asset pipeline
+|DONE_BACKEND
+|Image/video upload from MinIO to Meta is implemented. Single-image, single-video, carousel, collection and DPA catalog `AdCreative` creation is implemented. Instant Experience/Canvas creation MVP exists for collection ads. Placement customization rules are implemented for placement-specific creative variants.
+
+|Launch/write flows
+|DONE_BACKEND
+|Full launch can create campaign -> ad sets -> creatives -> ads, then optionally publish ads -> ad sets -> campaign, with DB step tracking. It supports sync HTTP execution, async accepted execution through transactional outbox + RabbitMQ, owner/account/idempotencyKey duplicate protection, failed-launch compensation by pausing created objects, retry resume from stored Meta IDs and automatic backoff retry scheduling.
+
+|RabbitMQ command execution
+|DONE
+|External `MetaAdsCommand` messages support campaign creation, pause ad/adset, budget updates, country expansion and creative rotation. Commands are idempotent by `(ownerUserId, idempotencyKey)`.
+
+|Command Center recommendations
+|DONE_BACKEND
+|Quality/cohort ingest, persisted recommendations, approve/reject workflow, action execution audit and optional Slack/Telegram alert delivery are implemented.
+
+|Business metrics and scaling gates
+|DONE_BACKEND
+|CPA, AOV, ROAS, MER, CVR, gross margin, contribution margin, refund-adjusted ROAS, refund/chargeback/support/delivery/cash-cycle checks are modeled and tested. Scaling requires refund-adjusted ROAS to remain above the scaling threshold. Kill rules do not pause solely on Meta ROAS when MER and contribution margin are healthy. Source data must be ingested from external commerce/support systems.
+
+|Dynamic Product Ads
+|DONE_BACKEND
+|`campaignType=DPA` full launch requires `productSetId`, defaults to/validates `SALES`, sends ad set `promoted_object.product_set_id` and creates `DPA_CATALOG` creatives with product-set template data. Catalog setup has backend MVP APIs for catalog, product set, feed and single product creation; commerce product ownership remains external.
+
+|BFF/UI
+|EXTERNAL_REQUIRED
+|This service exposes BFF-ready APIs. The separate `bff-ai-marketing` project contains a facade/proxy. Actual frontend screens are still outside this repository.
+
+|CAPI/webhooks/catalogs/audiences
+|DONE_BACKEND
+|MVP backend exists: webhook receive/verify plus processing retry/dead-letter worker, single and batch CAPI event send/audit with retry worker, product catalog setup, Custom Audience create/upload and Lookalike create.
+
+|AI generation
+|NOT_IMPLEMENTED
+|AI brief generation and AI creative generation are not implemented here yet.
+
+|Production hardening
+|PARTIAL
+|Core resilience pieces exist: idempotency, timeout recovery, health checks, metrics, tracing, RabbitMQ listener retry, per-consumer DLQs, publisher confirms, Dockerfile/local app compose profile and PostgreSQL/RabbitMQ Testcontainers smoke tests, including growth tables for webhooks, CAPI and audiences. Still missing: HTTP controller/scheduler Testcontainers coverage, production deployment manifests, service-to-service producer contracts and stronger validation.
+|===
+
+=== Business Metric Coverage
+
+[cols="2,2,5", options="header"]
+|===
+|Metric
+|Current status
+|Notes
+
+|CPA
+|AVAILABLE
+|Part of `MarketingMetrics` and used by budget rules.
+
+|AOV
+|AVAILABLE
+|Part of `MarketingMetrics`.
+
+|Gross margin
+|AVAILABLE
+|Part of `MarketingMetrics`.
+
+|Contribution margin
+|AVAILABLE
+|Part of `MarketingMetrics` and used by kill/scaling decisions.
+
+|Refund rate
+|AVAILABLE
+|Part of `MarketingMetrics` and used by scaling decisions.
+
+|Chargeback rate
+|AVAILABLE
+|Part of `MarketingMetrics` and used by scaling decisions.
+
+|MER
+|AVAILABLE
+|Part of `MarketingMetrics`.
+
+|CVR
+|AVAILABLE
+|Part of `MarketingMetrics`.
+
+|Delivery complaints
+|AVAILABLE_VIA_INGEST
+|Persisted in `marketing_quality_snapshots` and used by scaling quality gates. Source data comes from external supplier, delivery or support systems.
+
+|Support tickets per 100 orders
+|AVAILABLE_VIA_INGEST
+|Calculated from ingested support-ticket and purchase counts, then used by scaling quality gates.
+
+|Cash conversion cycle
+|AVAILABLE_VIA_INGEST
+|Persisted from external payment/supplier/order systems and used by scaling quality gates.
+|===
+
+=== Current Production Readiness Status
+
+The project is not production-ready yet. Before using it with real ad spend, the following areas should be completed:
+
+* Request validation with `@Valid`, required fields and length limits.
+* Idempotency keys for HTTP write requests, especially `POST /api/meta/accounts/{accountId}/launch/full`.
+* Multi-instance safe outbox locking using database-level claiming, for example `FOR UPDATE SKIP LOCKED` or an atomic claim query.
+* Separating external Meta API calls from long database transactions where needed.
+* Production profile cleanup so database URLs, usernames, passwords and Keycloak issuer settings come only from environment variables or a secrets manager.
+* Production deployment manifests and release pipeline configuration.
+* Observability for outbox lag, saga status, Meta API failures and retry counts.
+* Broader Testcontainers coverage for HTTP controllers, RabbitMQ failure paths, MinIO asset flows and scheduler behavior.
+* Broader RabbitMQ failure-path tests for exhausted listener retries and DLQ inspection.
+* Full launch flow moved to outbox/RabbitMQ with per-step retry/recovery.
+* Richer campaign-copy diagnostics for country expansion failures.
+* Richer business-specific processors for webhook change fields beyond campaign/ad set/ad read-model updates.
+* Richer Conversions API Events Manager diagnostics beyond local browser/server/offline dedup reporting.
+* Advanced LLA lifecycle management.
+* Frontend screens for dashboard, wizard, settings and creative library.
+* Service-to-service authentication and schema/versioning rules for RabbitMQ producers.
+
+=== Meta Documentation Alignment Audit
+
+This section compares the current implementation with the official Meta documentation contracts used by this service:
+
+* Campaign creation documentation shows versioned Graph API calls such as `POST /v21.0/act_<AD_ACCOUNT_ID>/campaigns`, requires `name`, `objective`, `status` and `special_ad_categories`, and notes that `special_ad_categories` is required for campaign create/update.
+* Campaign copy documentation exposes `/{campaign_id}/copies` with `status_option=PAUSED` as the default for copied campaigns. Country expansion now uses the Meta copy edge when the recommendation has a source campaign id, then updates copied ad set targeting to the approved country. Older commands without `sourceCampaignId` still fall back to manual paused campaign/ad set/ad creation.
+* Webhook verification follows Meta's `hub.mode=subscribe`, `hub.verify_token` and `hub.challenge` flow. The receiver stores events and validates `X-Hub-Signature-256`; when app secret is configured, missing or invalid signatures are marked invalid. Payloads that cannot be parsed as JSON are audited as `INVALID` even when the HMAC matches the raw body. Accepted repeated payloads are stored as `DUPLICATE` using a SHA-256 payload hash.
+* Conversions API sends events to `/{pixel_id}/events` or offline dataset `/{dataset_id}/events`, includes `data`, `event_name`, `event_time`, `action_source`, optional `event_id`, `event_source_url`, `user_data`, `custom_data`, `test_event_code` and Limited Data Use `data_processing_options`, and hashes customer identifiers before sending. `eventTime` is required, must be a positive Unix timestamp and cannot be older than 7 days, `actionSource` is normalized to lowercase and validated against the supported Meta action-source values, `user_data` must contain at least one supported identifier, and `event_source_url` is required for `website` events before the Graph API call. If `dataProcessingOptions` contains `LDU`, `dataProcessingOptionsCountry` must be `0` or `1` and `dataProcessingOptionsState` must be `0` or `1000`. Meta uses `event_name` plus `event_id` for deduplication, so this service treats already `SENT` events with the same owner/account/source/event name/event id as idempotent local retries.
+* Custom Audience creation uses the ad-account `customaudiences` edge; user upload uses `/{audience_id}/users` with `payload.schema` and `payload.data`.
+* Lookalike Audience creation is implemented as a `customaudiences` create request with subtype `LOOKALIKE`, `origin_audience_id` and `lookalike_spec`.
+
+Current alignment status:
+
+[cols="2,2,5", options="header"]
+|===
+|Area
+|Status
+|Audit result
+
+|Graph API versioning
+|DONE
+|The direct Graph client for CAPI and audiences now defaults to `https://graph.facebook.com/v25.0`, matching the project's configured Meta API versioning approach instead of relying on Meta's unversioned default behavior. Access tokens are sent in the `Authorization: Bearer` header, not in query strings.
+
+|Campaign create contract
+|DONE_BACKEND
+|Campaign launcher sends `name`, preset-derived `objective`, `PAUSED` status and empty `special_ad_categories`. This matches the required special-ad-category handling for non-special-category ads.
+
+|Campaign/ad set/ad management contract
+|DONE_BACKEND
+|Account-scoped update endpoints validate write status values, positive budget values and non-empty update payloads locally before calling Meta. Empty PATCH requests are rejected instead of sending no-op update requests to the Marketing API.
+
+|Full launch orchestration
+|DONE_BACKEND
+|The launcher creates campaign -> ad set -> creative -> ad synchronously or through async accepted outbox/RabbitMQ execution, can optionally publish the created objects, records step state, supports idempotency keys for HTTP launch, compensates failed launches by pausing created objects, retries from stored Meta IDs, and automatically re-enqueues due failed requests with backoff.
+
+|Ad set contract
+|PARTIAL
+|The service supports daily budget, billing event, optimization goal, targeting JSON, placement targeting and promoted object. Provided `targetingJson` and `promotedObjectJson` are validated locally as JSON objects before the first Meta write. Full Meta semantic validation, bid strategy coverage and all ad set optimization variants are still partial.
+
+|Creative contract
+|PARTIAL
+|Single-image, single-video, carousel, collection and DPA catalog creative specs are implemented, including placement customization rules for placement-specific variants. Root catalog, product-set, feed and single-product lifecycle plus scheduled sync exist. Product feed upload execution polling and bulk catalog product mutation are implemented with local audit.
+
+|Country expansion
+|PARTIAL
+|Healthy winner evaluation can persist expansion recommendations when target countries are provided. Approved recommendations with a source campaign use Meta `/{campaign_id}/copies` with `status_option=PAUSED`, then update copied ad set targeting to the approved country. Country codes are validated before any Meta write. Older commands without a source campaign still fall back to manual paused campaign/ad set/ad creation, so exhaustive parity for every copied campaign variant remains partial.
+
+|Conversions API
+|DONE_BACKEND
+|Single, batch and offline-dataset event send/audit exists and hashes `em`, `ph` and `external_id` with field-aware normalization for email, phone and external id. Already sent events are idempotent by owner/account/source/event name/event id, matching Meta's `event_name` + `event_id` dedup contract. Failed events store retry metadata and are retried by `MetaConversionsRetryScheduler`. Browser/server/offline event-id coverage can be inspected through the deduplication report. Missing pieces are richer customer-data fields and external Events Manager diagnostics.
+
+|Webhooks
+|DONE_BACKEND
+|Verification, receive/audit, HMAC check, payload-hash replay audit, app subscription automation, generic `entry[].changes[]` extraction, campaign/ad set/ad read-model updates and processing retry/dead-letter lifecycle exist. If app secret is configured, missing or invalid `X-Hub-Signature-256` is rejected as `INVALID`; repeated accepted payloads are stored as `DUPLICATE`. Missing pieces are richer business-specific processors for fields outside campaign/ad set/ad status/name/budget/creative updates.
+
+|Custom Audiences / Lookalikes
+|DONE_BACKEND
+|Create, update, delete, manual status sync, scheduled status sync, upload users and single/batch Lookalike create exist. Customer-file Custom Audience creation is constrained to `subtype=CUSTOM`, upload schema is trimmed/upper-cased and unsupported fields are rejected before sending, row width is validated, common schema fields are normalized before hashing, already SHA-256 hashed `*_SHA256` audience values are preserved, and Lookalike countries/ratios are validated before Meta calls. Missing pieces are exhaustive coverage for every Meta-supported schema field and very advanced LLA variants beyond country similarity batches.
+
+|Command Center quality gates
+|DONE_BACKEND
+|Scaling is blocked by missing purchase/traffic signal, low CTR, weak contribution margin, weak refund-adjusted ROAS, refund rate, chargeback rate, support tickets, delivery complaints and cash conversion cycle. Kill decisions use contribution margin and blended ROAS/MER instead of Meta ROAS alone. Source-of-truth commerce/support data still comes from external services via ingest.
+|===
+
+Known implementation risks found during the audit:
+
+* `MetaGraphApiClient` creates a new `RestClient` for every call and has no explicit timeout/retry/backoff policy.
+* CAPI and audience operations are executed inside database transactions. A slow Meta response can hold DB transactions open longer than needed.
+* Audience user upload covers common schema-specific normalization, but production should extend it for every Meta-supported schema field before high-volume sync.
+* Full launch catches exceptions, marks the launch failed, stores already-created Meta object IDs and attempts to pause created ads, ad sets and campaign for review-safe compensation.
+* Recommendation approval executes Meta actions synchronously in the approval transaction. Production should route approved actions through the idempotent RabbitMQ command path or outbox.
+
+== Technology Stack
+
+* Java 25
+* Spring Boot 4.1
+* Spring Web MVC
+* Spring Data JPA
+* PostgreSQL for local runtime
+* RabbitMQ for asynchronous message transport
+* H2 for fast unit/integration tests
+* Testcontainers for PostgreSQL and RabbitMQ smoke coverage
+* Liquibase for database migrations
+* Micrometer metrics and tracing
+* OpenTelemetry OTLP exporter
+* Prometheus for metrics scraping
+* Grafana Tempo for distributed traces
+* Grafana for local observability UI
+* MapStruct for DTO mapping
+* Lombok for constructor injection and JPA boilerplate reduction
+* MinIO Java client for S3-compatible creative asset reads
+* Meta Business SDK: `com.facebook.business.sdk:facebook-java-business-sdk:25.0.3`
+* Jackson for outbox payload serialization
+* Docker multi-stage application image and Docker Compose local runtime
+
+== Docker Runtime
+
+The repository contains a multi-stage `Dockerfile`:
+
+* build stage: `eclipse-temurin:25-jdk`, Gradle wrapper and `bootJar`
+* runtime stage: `eclipse-temurin:25-jre`, non-root `appuser`, `/app/app.jar`
+* writable temp directory: `/var/lib/meta-ads-exchange/tmp/assets`
+
+Build the image:
+
+[source,bash]
+----
+docker build -t meta-ads-exchange:local .
+----
+
+Run local infrastructure only:
+
+[source,bash]
+----
+docker compose up -d
+----
+
+Run infrastructure plus the application container:
+
+[source,bash]
+----
+docker compose --profile app up --build -d app
+----
+
+The `app` profile connects the containerized service to compose services using internal hostnames:
+
+* PostgreSQL: `jdbc:postgresql://postgres:5432/meta-ads`
+* RabbitMQ: `rabbitmq:5672`
+* Keycloak issuer: `http://keycloak:8080/realms/meta-ads`
+* MinIO: `http://minio:9000`
+* Tempo OTLP HTTP: `http://tempo:4318/v1/traces`
+
+The compose app profile provides a local default `META_TOKEN_ENCRYPTION_KEY` for development convenience. Production deployments must override it and all database/storage/identity credentials through environment variables, mounted secrets or a managed secret store.
+
+== Package Structure
+
+[source,text]
+----
+dev.aidropshipping.metaadsexchange
+├── automation
+│   ├── application
+│   ├── domain
+│   ├── persistence
+│   └── web
+├── config
+│   ├── meta
+│   ├── rabbitmq
+│   ├── security
+│   └── storage
+├── meta
+│   ├── application
+│   ├── persistence
+│   └── web
+├── outbox
+│   ├── application
+│   └── persistence
+├── saga
+│   ├── application
+│   └── persistence
+└── web
+    └── dto
+----
+
+=== `config`
+
+Contains Spring configuration and external SDK setup.
+
+Important classes:
+
+* `MetaBusinessSdkProperties`
+* `RabbitMqConfiguration`
+* `RabbitMqProperties`
+* `SecurityConfiguration`
+* `AppAlertsProperties`
+* `AppAlertsConfiguration`
+* `AppStorageProperties`
+* `MinioConfiguration`
+* `JsonConfiguration`
+
+=== `web.dto`
+
+All request and response DTOs used by controllers live in one place:
+
+* `MetaCampaignLaunchAcceptedResponse`
+* `MetaCampaignLaunchRequestStatusResponse`
+* `MetaCampaignResponse`
+* `MetaAdSetResponse`
+* `MetaAdResponse`
+* `MetaInsightsResponse`
+* `MetaErrorResponse`
+* `MetaAccountCreateRequest`
+* `MetaAccountResponse`
+* `MetaAssetUploadFromStorageRequest`
+* `MetaAssetResponse`
+* `MetaCreativeCreateRequest`
+* `MetaCreativeResponse`
+* `MetaFullLaunchRequest`
+* `MetaFullLaunchResponse`
+* `MetaTargetingSearchResponse`
+* `RuleEvaluationRequest`
+* `MetaCampaignManagementUpdateRequest`
+* `MetaAdSetManagementUpdateRequest`
+* `MetaAdManagementUpdateRequest`
+* `MetaManagedCampaignResponse`
+* `MetaStatusUpdateRequest`
+* `MarketingQualitySnapshotRequest`
+* `MarketingQualitySnapshotResponse`
+* `MarketingCohortRequest`
+* `MarketingCohortResponse`
+* `AutomationEvaluateRequest`
+* `AutomationRecommendationResponse`
+* `AutomationApproveRequest`
+* `AutomationRejectRequest`
+* `AutomationActionExecutionResponse`
+* `CommandCenterOverviewResponse`
+
+=== `meta.application`
+
+Application services for Meta SDK operations and read models:
+
+* `MetaCampaignSyncService`
+* `MetaCampaignCacheService`
+* `MetaCampaignRefreshScheduler`
+* `MetaCampaignLaunchRequestQueryService`
+* `MetaAdManagementService`
+* `MetaAdsCommandHandler`
+* `MetaAdsCommandListener`
+* `MetaAccountService`
+* `MetaAccountHealthCheckScheduler`
+* `MetaTargetingSearchService`
+* `MetaAssetUploadService`
+* `MetaCreativeService`
+* `MetaFullLaunchService`
+* `MetaAccountCampaignManagementService`
+
+=== `meta.persistence`
+
+JPA persistence for Meta write requests and local Meta read snapshots.
+
+`MetaCampaignLaunchRequestEntity` stores accepted campaign launch requests and their processing state.
+
+`MetaCampaignEntity` stores the latest campaign data read from Meta API in the `meta_campaigns` table. Rows are unique by `(ad_account_id, meta_campaign_id)`, so periodic refreshes update the same campaign instead of creating duplicates.
+
+`MetaAdSetEntity` stores ad set data in `meta_ad_sets` and links each ad set to `meta_campaigns` through `(ad_account_id, meta_campaign_id)`.
+
+`MetaAdEntity` stores ad data in `meta_ads` and links each ad to its campaign and, when available, its ad set.
+
+`MetaCampaignMetricEntity` stores spend and insight metrics in `meta_campaign_metrics` per campaign and date range.
+
+`MetaAccountEntity` stores owner-scoped Meta account configuration and encrypted access tokens in `meta_accounts`.
+
+`MetaAssetEntity` stores MinIO/S3 object metadata and the resulting Meta image hash or video id in `meta_assets`.
+
+`MetaCreativeEntity` stores local creative write-model records and the resulting Meta creative id in `meta_creatives`.
+
+`MetaFullLaunchRequestEntity` stores account-scoped full launch flow payload, current step and error context in `meta_full_launch_requests`.
+
+`MetaAdsCommandExecutionEntity` stores RabbitMQ command idempotency status in `meta_ads_command_executions`.
+Command result messages are truncated to the `result_message` database column limit before persistence so long Meta API errors cannot prevent `FAILED`/`COMPLETED` state from being stored.
+
+Statuses:
+
+* `PENDING`
+* `PROCESSING`
+* `COMPLETED`
+* `FAILED`
+
+=== `outbox`
+
+Implements transactional outbox.
+
+Important classes:
+
+* `OutboxEventEntity`
+* `OutboxEventRepository`
+* `TransactionalOutboxService`
+* `OutboxRouter`
+* `OutboxPublisher`
+* `RabbitMqOutboxPublisher`
+
+=== `saga`
+
+Contains long-running business orchestration.
+
+The first saga is `CampaignLaunchSaga`.
+
+Important classes:
+
+* `CampaignLaunchSagaService`
+* `CampaignLaunchSagaHandler`
+* `CampaignLaunchRequestedListener`
+* `CampaignLaunchRequestedPayload`
+* `SagaInstanceEntity`
+
+== Configuration
+
+=== Security and Keycloak
+
+HTTP API endpoints are protected with OAuth2 Resource Server support when `app.security.enabled=true`.
+
+[source,yaml]
+----
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/meta-ads}
+
+app:
+  security:
+    enabled: ${APP_SECURITY_ENABLED:true}
+    user-id-claim: ${APP_SECURITY_USER_ID_CLAIM:sub}
+----
+
+The default owner id is resolved from the Keycloak JWT `sub` claim. If a different claim should represent the user, set `APP_SECURITY_USER_ID_CLAIM`.
+
+For the Spring `test` profile, a mock bearer token can be used for local endpoint testing without Keycloak:
+
+[source,bash]
+----
+curl -H 'Authorization: Bearer test-token' \
+  http://localhost:8080/api/meta/accounts
+----
+
+[source,yaml]
+----
+app:
+  security:
+    mock-token:
+      enabled: true
+      token: test-token
+      user-id: test-user
+      roles:
+        - META_ADS_ADMIN
+        - META_ADS_BUYER
+        - META_ADS_VIEWER
+        - META_ADS_SYSTEM
+----
+
+The service does not keep a local `users` table. Keycloak owns identity data. This microservice stores only a stable owner reference from JWT in user-owned records.
+
+Current ownership rules:
+
+* Campaign launch requests are stored with `owner_user_id`.
+* Saga instances are stored with `owner_user_id`.
+* Outbox events are stored with `owner_user_id`.
+* Account-scoped Meta endpoints return only records owned by the authenticated Keycloak user.
+* RabbitMQ command executions are stored with `owner_user_id`.
+* RabbitMQ command idempotency is scoped by `(owner_user_id, idempotency_key)`.
+
+User-owned tables:
+
+[source,text]
+----
+meta_campaign_launch_requests.owner_user_id
+saga_instances.owner_user_id
+outbox_events.owner_user_id
+meta_ads_command_executions.owner_user_id
+meta_accounts.owner_user_id
+meta_assets.owner_user_id
+meta_creatives.owner_user_id
+----
+
+IMPORTANT: RabbitMQ messages do not automatically carry the HTTP bearer token. Producers that publish to `meta.ads.commands` must set `ownerUserId` from the Keycloak subject/user id and `metaAccountId` from an owner-scoped `meta_accounts` record.
+
+IMPORTANT: Live Meta endpoints use `meta_accounts` and encrypted DB tokens.
+
+Local Docker Compose starts Keycloak with:
+
+[source,text]
+----
+URL:      http://localhost:8081
+Realm:    meta-ads
+Client:   meta-ads-exchange
+Admin:    admin / admin
+Test user: demo / password
+----
+
+Get a local access token:
+
+[source,bash]
+----
+curl -X POST http://localhost:8081/realms/meta-ads/protocol/openid-connect/token \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -d 'grant_type=password' \
+  -d 'client_id=meta-ads-exchange' \
+  -d 'username=demo' \
+  -d 'password=password'
+----
+
+== Microservice Readiness
+
+The project is structured as an independent backend microservice:
+
+* It has its own database schema and Liquibase migrations.
+* It owns its durable state: launch requests, saga state, outbox events and command execution idempotency.
+* It communicates asynchronously through RabbitMQ queues.
+* It validates HTTP callers with Keycloak JWT instead of sharing session state.
+* It exposes API endpoints under `/api/meta` and `/api/automation`.
+
+Current microservice boundaries that are good:
+
+* `Meta Ads Exchange` does not depend on another application database.
+* Keycloak is treated as an external identity provider.
+* RabbitMQ is treated as external messaging infrastructure.
+* Outbox and saga state are local to this service.
+
+Still missing before this is a production-grade microservice:
+
+* Production deployment manifests and release pipeline configuration.
+* Production profiles without local passwords/defaults.
+* Service-to-service authentication for RabbitMQ producers.
+* Broader RabbitMQ failure-path tests for exhausted listener retries and DLQ inspection.
+* Observability dashboards for HTTP, RabbitMQ consumers, outbox lag and saga failures.
+* More contract tests and versioning rules for incoming RabbitMQ command payloads.
+
+== Observability
+
+The service exposes metrics and traces for local microservice debugging.
+
+=== Prometheus Metrics
+
+Spring Boot Actuator exposes Prometheus metrics at:
+
+[source,text]
+----
+GET /actuator/prometheus
+----
+
+The endpoint is allowed without JWT so local Prometheus can scrape it.
+
+Local Docker Compose starts Prometheus at:
+
+[source,text]
+----
+http://localhost:9090
+----
+
+Prometheus scrapes the app from Docker through:
+
+[source,text]
+----
+host.docker.internal:8080/actuator/prometheus
+----
+
+=== OpenTelemetry Tracing
+
+The application uses Micrometer Tracing with the OpenTelemetry bridge and exports spans through OTLP HTTP.
+
+Default local trace endpoint:
+
+[source,text]
+----
+http://localhost:4318/v1/traces
+----
+
+Relevant configuration:
+
+[source,yaml]
+----
+management:
+  tracing:
+    enabled: ${MANAGEMENT_TRACING_ENABLED:true}
+    sampling:
+      probability: ${MANAGEMENT_TRACING_SAMPLING_PROBABILITY:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+----
+
+Local Docker Compose starts Tempo with OTLP receivers:
+
+[source,text]
+----
+Tempo UI/API: http://localhost:3200
+OTLP gRPC:    localhost:4317
+OTLP HTTP:    localhost:4318
+----
+
+=== Grafana
+
+Local Docker Compose starts Grafana at:
+
+[source,text]
+----
+http://localhost:3000
+admin / admin
+----
+
+Grafana is provisioned with:
+
+* Prometheus datasource at `http://prometheus:9090`
+* Tempo datasource at `http://tempo:3200`
+
+=== Trace Id In Logs
+
+Application logs include `traceId` and `spanId`:
+
+[source,text]
+----
+INFO [meta-ads-exchange,traceId=...,spanId=...]
+----
+
+Use this for debugging:
+
+* Find `traceId` in the application log.
+* Open Grafana.
+* Go to Explore.
+* Select Tempo datasource.
+* Search the trace by trace id.
+
+=== Meta SDK
+
+Meta app credentials and SDK defaults are configured through environment variables. Meta user/account access tokens are stored encrypted in `meta_accounts`.
+
+[source,yaml]
+----
+app:
+  meta:
+    app-secret: ${META_APP_SECRET:}
+    app-id: ${META_APP_ID:}
+    api-version: ${META_API_VERSION:v25.0}
+    endpoint-base: ${META_API_ENDPOINT_BASE:https://graph.facebook.com}
+    video-endpoint-base: ${META_VIDEO_API_ENDPOINT_BASE:https://graph-video.facebook.com}
+    debug: ${META_API_DEBUG:false}
+    crash-report-enabled: ${META_API_CRASH_REPORT_ENABLED:false}
+    write-enabled: ${META_API_WRITE_ENABLED:false}
+    campaign-refresh-enabled: ${META_CAMPAIGN_REFRESH_ENABLED:true}
+    campaign-refresh-delay-ms: ${META_CAMPAIGN_REFRESH_DELAY_MS:60000}
+    token-encryption-key: ${META_TOKEN_ENCRYPTION_KEY}
+    account-health-check:
+      enabled: ${META_ACCOUNT_HEALTH_CHECK_ENABLED:true}
+    account-health-check-delay-ms: ${META_ACCOUNT_HEALTH_CHECK_DELAY_MS:300000}
+    graph:
+      base-url: ${META_GRAPH_API_BASE_URL:https://graph.facebook.com/v25.0}
+      webhook-verify-token: ${META_WEBHOOK_VERIFY_TOKEN:}
+----
+
+Test profile uses `META_TEST_*` variables:
+
+[source,bash]
+----
+export SPRING_PROFILES_ACTIVE=test
+export META_TEST_APP_ID='...'
+export META_TEST_APP_SECRET='...'
+----
+
+Add Meta accounts through `POST /api/meta/accounts` so tokens are encrypted in DB. Re-posting the same owner-scoped `metaAccountId` updates the existing account token and metadata, clears old health errors and keeps the same local account id.
+
+When `LIQUIBASE_CONTEXTS=app,test`, Liquibase loads one local sandbox account for `test-user` from
+`src/main/resources/db/changelog/data/test-meta-accounts.csv`. This seed is for local development only and
+uses an encrypted placeholder token, so it makes the account visible in local APIs but does not replace a
+real Meta access token for live health checks or writes. The `test` Liquibase context re-applies this CSV
+on startup through a run-always upsert changeset, so local sandbox state can recover from a failed manual
+health check without editing PostgreSQL by hand.
+If you edit the CSV for live sandbox smoke tests, `encrypted_access_token` must contain an AES-GCM
+ciphertext of a real Meta user/system-user OAuth token encrypted with the configured token encryption key.
+
+For live sandbox smoke tests, use a user or system-user access token that has Meta Marketing API permissions for the sandbox ad account. `app_id|app_secret` creates an app access token and is not sufficient for `ads_read` or `ads_management` calls against the ad account.
+
+IMPORTANT: Never commit real tokens or app secrets.
+
+`token-encryption-key` must be Base64 for a 16, 24 or 32 byte AES key. The service stores Meta account tokens as AES-GCM ciphertext in `meta_accounts.encrypted_access_token`; response DTOs never expose raw or encrypted token values.
+
+=== MinIO / S3-Compatible Creative Storage
+
+The service reads creative objects from S3-compatible storage before uploading them to Meta.
+
+[source,yaml]
+----
+app:
+  storage:
+    endpoint: ${APP_STORAGE_ENDPOINT:http://localhost:9000}
+    access-key: ${APP_STORAGE_ACCESS_KEY:meta-ads}
+    secret-key: ${APP_STORAGE_SECRET_KEY:meta-ads-secret}
+    bucket: ${APP_STORAGE_BUCKET:meta-creatives}
+----
+
+Local Docker Compose starts MinIO at:
+
+[source,text]
+----
+S3 API:  http://localhost:9000
+Console: http://localhost:9001
+User:    meta-ads
+Pass:    meta-ads-secret
+Bucket:  meta-creatives
+----
+
+Upload endpoints expect that `storagePath` already points to an object in this bucket.
+
+=== Meta Advertising Read Models
+
+The application keeps local read-model tables instead of one overloaded campaign table:
+
+[source,text]
+----
+meta_campaigns
+meta_ad_sets
+meta_ads
+meta_campaign_metrics
+----
+
+`meta_campaigns` stores campaign identity and local ownership metadata:
+
+* configured Meta ad account id
+* Meta campaign id
+* campaign name
+* objective
+* configured status
+* effective status
+* Meta created time
+* local owner user id, when the campaign was created through this service
+* optional `brand_id`, `product_id` and `campaign_type`
+* first seen and last synced timestamps
+
+`meta_ad_sets` stores ad set data linked to a campaign:
+
+* configured Meta ad account id
+* Meta ad set id
+* Meta campaign id
+* ad set name
+* configured and effective status
+* daily and lifetime budget
+* start and end time
+* first seen and last synced timestamps
+
+`meta_ads` stores ad data linked to a campaign and, when Meta returns it, an ad set:
+
+* configured Meta ad account id
+* Meta ad id
+* Meta campaign id
+* Meta ad set id
+* creative id
+* ad name
+* configured and effective status
+* first seen and last synced timestamps
+
+`meta_campaign_metrics` stores daily spend and insight metrics per campaign date range:
+
+* configured Meta ad account id
+* Meta campaign id
+* campaign name from insight row
+* `date_start` and `date_stop`
+* `spend`
+* `impressions`
+* `reach`
+* `frequency`
+* `clicks`
+* `cpc`
+* `cpm`
+* `ctr`
+* `purchases`
+* `purchase_value`
+* `purchase_roas`
+* `website_purchase_roas`
+* first seen and last synced timestamps
+
+`MetaCampaignRefreshScheduler` runs every minute by default:
+
+[source,yaml]
+----
+app:
+  meta:
+    campaign-refresh-enabled: ${META_CAMPAIGN_REFRESH_ENABLED:true}
+    campaign-refresh-delay-ms: ${META_CAMPAIGN_REFRESH_DELAY_MS:60000}
+----
+
+The scheduler calls `MetaCampaignSyncService`, which loads active `meta_accounts` and reads campaigns, ad sets, ads and campaign insights through `MetaAccountCampaignManagementService`. All Meta list reads traverse `APINodeList.nextPage()` until the Graph API pagination is exhausted.
+
+Campaign insights use `time_increment=1`, so `meta_campaign_metrics` stores daily rows instead of one coarse `last_30d` aggregate.
+
+Each refresh section is isolated. If campaign insights fail, the service can still persist campaigns, ad sets and ads from the same scheduled cycle. Failed sections are logged by name.
+
+After the external Meta API calls finish, `MetaCampaignCacheService` stores each successful section in a short database transaction.
+
+The refresh is idempotent because `meta_campaigns` has a unique constraint on:
+
+[source,text]
+----
+(ad_account_id, meta_campaign_id)
+----
+
+That means each scheduled run updates the same row for existing Meta objects and creates rows only for objects or metric ranges that have not been seen before.
+
+The read-model tables use indexed Meta ids for joins instead of hard database foreign keys. This keeps the refresh resilient when Meta returns an ad set, ad or insight row before the matching campaign is present in the current local snapshot.
+
+IMPORTANT: The scheduler refreshes active `meta_accounts` with encrypted DB tokens. Raw Meta access tokens should not be stored directly outside this encrypted account model or a secrets manager.
+
+=== Outbox Router
+
+[source,yaml]
+----
+app:
+  outbox:
+    router-delay-ms: ${OUTBOX_ROUTER_DELAY_MS:5000}
+----
+
+The router polls pending outbox events on a fixed delay, publishes them to RabbitMQ and marks successfully published events as `PUBLISHED`.
+
+=== RabbitMQ
+
+The application uses RabbitMQ as the asynchronous transport between the durable database outbox and saga workers.
+
+[source,yaml]
+----
+spring:
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:meta-ads}
+    password: ${RABBITMQ_PASSWORD:meta-ads}
+    publisher-confirm-type: ${RABBITMQ_PUBLISHER_CONFIRM_TYPE:correlated}
+    publisher-returns: ${RABBITMQ_PUBLISHER_RETURNS:true}
+    template:
+      mandatory: ${RABBITMQ_TEMPLATE_MANDATORY:true}
+    listener:
+      simple:
+        default-requeue-rejected: ${RABBITMQ_DEFAULT_REQUEUE_REJECTED:false}
+        retry:
+          enabled: ${RABBITMQ_LISTENER_RETRY_ENABLED:true}
+          max-attempts: ${RABBITMQ_LISTENER_RETRY_MAX_ATTEMPTS:3}
+
+app:
+  rabbitmq:
+    exchange: ${APP_RABBITMQ_EXCHANGE:meta.ads.exchange}
+    dead-letter-exchange: ${APP_RABBITMQ_DEAD_LETTER_EXCHANGE:meta.ads.exchange.dlx}
+    campaign-launch-queue: ${APP_RABBITMQ_CAMPAIGN_LAUNCH_QUEUE:meta.ads.campaign-launch}
+    campaign-launch-routing-key: ${APP_RABBITMQ_CAMPAIGN_LAUNCH_ROUTING_KEY:meta.campaign.launch.requested}
+    campaign-launch-dead-letter-queue: ${APP_RABBITMQ_CAMPAIGN_LAUNCH_DLQ:meta.ads.campaign-launch.dlq}
+    campaign-launch-dead-letter-routing-key: ${APP_RABBITMQ_CAMPAIGN_LAUNCH_DLK:meta.campaign.launch.requested.dead}
+    full-launch-queue: ${APP_RABBITMQ_FULL_LAUNCH_QUEUE:meta.ads.full-launch}
+    full-launch-routing-key: ${APP_RABBITMQ_FULL_LAUNCH_ROUTING_KEY:meta.full.launch.requested}
+    full-launch-dead-letter-queue: ${APP_RABBITMQ_FULL_LAUNCH_DLQ:meta.ads.full-launch.dlq}
+    full-launch-dead-letter-routing-key: ${APP_RABBITMQ_FULL_LAUNCH_DLK:meta.full.launch.requested.dead}
+    meta-ads-command-queue: ${APP_RABBITMQ_META_ADS_COMMAND_QUEUE:meta.ads.commands}
+    meta-ads-command-routing-key: ${APP_RABBITMQ_META_ADS_COMMAND_ROUTING_KEY:meta.ads.command}
+    meta-ads-command-dead-letter-queue: ${APP_RABBITMQ_META_ADS_COMMAND_DLQ:meta.ads.commands.dlq}
+    meta-ads-command-dead-letter-routing-key: ${APP_RABBITMQ_META_ADS_COMMAND_DLK:meta.ads.command.dead}
+    publisher-confirm-timeout: ${APP_RABBITMQ_PUBLISHER_CONFIRM_TIMEOUT:PT5S}
+----
+
+Main consumer queues declare `x-dead-letter-exchange` and per-queue dead-letter routing keys. Spring AMQP retries listener failures up to `RABBITMQ_LISTENER_RETRY_MAX_ATTEMPTS`; after exhaustion the message is rejected without requeue and RabbitMQ routes it to the matching DLQ. The outbox publisher uses correlated publisher confirms and fails the publish attempt if the broker nacks or does not confirm within `app.rabbitmq.publisher-confirm-timeout`.
+
+Local Docker Compose starts RabbitMQ with the management plugin enabled:
+
+[source,text]
+----
+AMQP:       localhost:5672
+Management: http://localhost:15672
+User:       meta-ads
+Password:   meta-ads
+----
+
+Current message topology:
+
+[cols="2,2,2", options="header"]
+|===
+|Event
+|Routing key
+|Queue
+
+|`CampaignLaunchRequested`
+|`meta.campaign.launch.requested`
+|`meta.ads.campaign-launch`
+
+|`MetaFullLaunchRequested`
+|`meta.full.launch.requested`
+|`meta.ads.full-launch`
+
+|`MetaAdsCommand`
+|`meta.ads.command`
+|`meta.ads.commands`
+|===
+
+=== Meta Ads Command Queue
+
+The `meta.ads.commands` queue is an external command input for creating and managing Meta ads objects. Messages are consumed by `MetaAdsCommandListener`, parsed by `MetaAdsCommandHandler` and executed by `MetaAdManagementService`.
+
+Supported command types:
+
+* `CREATE_CAMPAIGN`
+* `PAUSE_ADSET`
+* `SET_ADSET_DAILY_BUDGET`
+* `INCREASE_ADSET_DAILY_BUDGET`
+* `CUT_ADSET_DAILY_BUDGET`
+* `CLONE_WINNER_TO_COUNTRY`
+* `ROTATE_CREATIVE`
+* `PAUSE_AD`
+
+IMPORTANT: Queue commands still respect `app.meta.write-enabled`. If writes are disabled, the consumer logs `WRITE_DISABLED` and does not call Meta write APIs.
+
+Queue commands are idempotent by `idempotencyKey` within one owner. `eventId` identifies one delivered RabbitMQ message, while `ownerUserId + idempotencyKey` identifies the business effect. The first consumer that sees a new `(ownerUserId, idempotencyKey)` pair stores it in `meta_ads_command_executions` with status `PROCESSING`. Later deliveries with the same pair are treated as duplicates and do not call Meta write APIs again.
+
+If `MetaAdManagementService` throws an unexpected runtime exception, `MetaAdsCommandHandler` records the execution as `FAILED`. The stored result message is truncated to the `result_message` column limit, so a long Meta Graph API error body cannot make the failure audit fail. A scheduled recovery job also marks stale `PROCESSING` executions as `FAILED` after `app.meta.command-processing-timeout` so a crashed process does not leave idempotency records permanently locked.
+
+IMPORTANT: Timeout recovery intentionally does not automatically re-run Meta side effects. A command may have reached Meta before the service crashed, so automatic re-execution could create duplicate campaigns or duplicate budget changes. A genuinely new attempt should use a new `idempotencyKey`.
+
+This is the same rule as a payment idempotency key. If five different events represent the same payment operation `payment-123` with amount `50`, the system should apply it once:
+
+[source,text]
+----
+event-1 payment-123 + 50
+event-2 payment-123 + 50
+event-3 payment-123 + 50
+event-4 payment-123 + 50
+event-5 payment-123 + 50
+= 50 applied once
+----
+
+For Meta Ads commands, this means:
+
+[source,text]
+----
+event-1 idempotencyKey=create-campaign-order-1 CREATE_CAMPAIGN
+event-2 idempotencyKey=create-campaign-order-1 CREATE_CAMPAIGN
+= one campaign creation attempt
+----
+
+IMPORTANT: The producer must reuse the same `idempotencyKey` for retries of the same business operation and must use a new `idempotencyKey` for a genuinely new operation. `eventId` may be different for every published message.
+
+Publish through RabbitMQ Management API:
+
+[source,bash]
+----
+curl -u meta-ads:meta-ads \
+  -H 'Content-Type: application/json' \
+  -X POST http://localhost:15672/api/exchanges/%2F/meta.ads.exchange/publish \
+  -d '{
+    "routing_key": "meta.ads.command",
+    "payload": "{\"eventId\":\"event-1\",\"ownerUserId\":\"test-user\",\"idempotencyKey\":\"create-campaign-order-1\",\"metaAccountId\":\"9a61c623-6283-4b7d-a799-14372e7f0f03\",\"type\":\"CREATE_CAMPAIGN\",\"campaignName\":\"Queue campaign\",\"preset\":\"SALES\"}",
+    "payload_encoding": "string",
+    "properties": {
+      "content_type": "application/json"
+    }
+  }'
+----
+
+Create campaign command payload:
+
+[source,json]
+----
+{
+  "eventId": "event-1",
+  "ownerUserId": "keycloak-user-1",
+  "idempotencyKey": "create-campaign-order-1",
+  "metaAccountId": "9a61c623-6283-4b7d-a799-14372e7f0f03",
+  "type": "CREATE_CAMPAIGN",
+  "campaignName": "Queue campaign",
+  "preset": "SALES"
+}
+----
+
+Pause ad set command payload:
+
+[source,json]
+----
+{
+  "eventId": "event-2",
+  "ownerUserId": "keycloak-user-1",
+  "idempotencyKey": "pause-adset-120000000000000000",
+  "metaAccountId": "9a61c623-6283-4b7d-a799-14372e7f0f03",
+  "type": "PAUSE_ADSET",
+  "adSetId": "120000000000000000"
+}
+----
+
+Set ad set daily budget command payload:
+
+[source,json]
+----
+{
+  "eventId": "event-3",
+  "ownerUserId": "keycloak-user-1",
+  "idempotencyKey": "set-adset-120000000000000000-budget-2500",
+  "metaAccountId": "9a61c623-6283-4b7d-a799-14372e7f0f03",
+  "type": "SET_ADSET_DAILY_BUDGET",
+  "adSetId": "120000000000000000",
+  "dailyBudget": 2500
+}
+----
+
+`dailyBudget` is sent to Meta as minor currency units. For PLN, `2500` means `25.00 PLN`.
+
+Pause ad command payload:
+
+[source,json]
+----
+{
+  "eventId": "event-4",
+  "ownerUserId": "keycloak-user-1",
+  "idempotencyKey": "pause-ad-120000000000000000",
+  "type": "PAUSE_AD",
+  "adId": "120000000000000000"
+}
+----
+
+=== Database Migrations
+
+Liquibase is enabled through Spring Boot and uses the master changelog:
+
+[source,yaml]
+----
+spring:
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  jpa:
+    hibernate:
+      ddl-auto: validate
+----
+
+Migration files live in:
+
+[source,text]
+----
+src/main/resources/db/changelog/
+├── db.changelog-master.yaml
+└── changes/
+    ├── 001-create-core-tables.yaml
+    ├── 002-create-meta-ads-command-executions.yaml
+    ├── 003-add-event-id-and-idempotency-key.yaml
+    ├── 004-add-user-ownership.yaml
+    ├── 005-add-owner-to-saga-and-outbox.yaml
+    ├── 006-add-brand-product-to-campaign-launch-requests.yaml
+    ├── 007-add-campaign-type-to-campaign-launch-requests.yaml
+    ├── 008-create-meta-campaigns.yaml
+	    ├── 009-create-meta-ad-read-models.yaml
+	    ├── 010-refine-meta-read-models.yaml
+	    ├── 011-create-meta-account-write-model.yaml
+	    ├── 012-seed-test-meta-account.yaml
+	    ├── 013-create-command-center-tables.yaml
+	    └── 014-create-meta-growth-tables.yaml
+└── data/
+    └── test-meta-accounts.csv
+----
+
+The migration set creates these durable areas:
+
+* `meta_campaign_launch_requests`
+* `outbox_events`
+* `saga_instances`
+* `meta_ads_command_executions`
+* `meta_campaigns`
+* `meta_ad_sets`
+* `meta_ads`
+* `meta_campaign_metrics`
+* `meta_accounts`
+* `meta_assets`
+* `meta_creatives`
+* `meta_full_launch_requests`
+* `marketing_quality_snapshots`
+* `marketing_cohorts`
+* `automation_recommendations`
+* `automation_policies`
+* `automation_action_executions`
+* `alert_deliveries`
+* `meta_webhook_events`
+* `meta_webhook_subscriptions`
+* `meta_conversions_events`
+* `meta_catalogs`
+* `meta_product_sets`
+* `meta_product_feeds`
+* `meta_catalog_products`
+* `meta_catalog_product_batches`
+* `meta_instant_experiences`
+* `meta_audiences`
+* `meta_audience_user_uploads`
+
+Hibernate validates the schema after Liquibase runs. New schema changes should be added as new files in `db/changelog/changes/` and included from `db.changelog-master.yaml`.
+
+== API Reference
+
+=== Swagger UI
+
+Swagger/OpenAPI is enabled for the Spring `test` profile and disabled by default for base/prod configuration.
+
+[source,text]
+----
+http://localhost:8080/swagger-ui.html
+http://localhost:8080/v3/api-docs
+----
+
+=== Meta Accounts
+
+[source,http]
+----
+POST /api/meta/discovery/workspace
+----
+
+Pre-save Business Center discovery. The request accepts a pasted Meta user or system-user access
+token, calls Meta discovery edges for `/me`, businesses, ad accounts, pages, pixels and product
+catalogs, and returns selectable `businesses`, `adAccounts`, `pages`, `pixels`, `catalogs` and
+`partialErrors`. The token is not stored and is not returned in the response. The final encrypted
+token save still happens through `POST /api/meta/accounts`.
+
+[source,http]
+----
+POST /api/meta/accounts
+Content-Type: application/json
+
+{
+  "name": "Sandbox PL",
+  "metaAccountId": "act_123",
+  "businessId": "123",
+  "currency": "PLN",
+  "timezone": "Europe/Warsaw",
+  "pixelId": "123",
+  "pageId": "456",
+  "accessToken": "EA..."
+}
+----
+
+Creates an owner-scoped Meta account. The access token is encrypted with AES-GCM before persistence and is never returned by response DTOs. `pageId` is optional for account reads and single-image creatives, but required by local validation for `SINGLE_VIDEO` and `CAROUSEL` creative specs. If the same owner posts the same `metaAccountId` again, the service updates the existing row instead of violating the unique `(owner_user_id, meta_account_id)` constraint; this is the intended local flow for replacing the sandbox token seeded by Liquibase.
+
+If a health check marks the account as `ERROR` with `PERMISSION_MISSING` or `INVALID`, remote Meta read/write endpoints fail locally with `409 INVALID_STATE` before calling Graph API. Update the token with `POST /api/meta/accounts` and run `POST /api/meta/accounts/{id}/health-check` again before launching campaigns, uploading creatives or reading Meta campaign data.
+
+[source,http]
+----
+GET /api/meta/accounts
+GET /api/meta/accounts/{id}
+POST /api/meta/accounts/{id}/health-check
+DELETE /api/meta/accounts/{id}
+----
+
+Access control:
+
+* create, manual health check and deactivate: `META_ADS_ADMIN`
+* list/get: `META_ADS_ADMIN`, `META_ADS_BUYER` or `META_ADS_VIEWER`
+
+=== Targeting Search
+
+[source,http]
+----
+GET /api/meta/accounts/{accountId}/targeting/search?type=adinterest&q=fitness
+----
+
+Returns interest results from Meta Targeting Search:
+
+* `id`
+* `name`
+* `type`
+* `path`
+* `audienceSizeLowerBound`
+* `audienceSizeUpperBound`
+
+Current scope is `type=adinterest`.
+
+=== Account-Scoped Campaign Management
+
+[source,http]
+----
+GET /api/meta/accounts/{accountId}/campaigns
+GET /api/meta/accounts/{accountId}/campaigns/{campaignId}
+POST /api/meta/accounts/{accountId}/campaigns/{campaignId}/refresh
+GET /api/meta/accounts/{accountId}/campaigns/{campaignId}/adsets
+GET /api/meta/accounts/{accountId}/campaigns/{campaignId}/ads
+GET /api/meta/accounts/{accountId}/campaign-insights?datePreset=last_30d
+----
+
+`GET` detail endpoints read from local read-model tables. `POST /campaigns/{campaignId}/refresh`
+is an explicit force update: it reads the selected campaign, its ad sets and its ads from Meta API
+with the encrypted account token, upserts the local cache, and returns the refreshed payload.
+It is intended for BFF dashboard/detail screens when the user explicitly asks for fresh Meta data.
+
+[source,http]
+----
+PATCH /api/meta/accounts/{accountId}/campaigns/{campaignId}
+Content-Type: application/json
+
+{
+  "name": "New campaign name",
+  "status": "PAUSED",
+  "dailyBudget": 5000,
+  "lifetimeBudget": null,
+  "spendCap": null
+}
+----
+
+[source,http]
+----
+PATCH /api/meta/accounts/{accountId}/adsets/{adSetId}
+Content-Type: application/json
+
+{
+  "name": "PL broad ad set",
+  "status": "ACTIVE",
+  "dailyBudget": 7500,
+  "lifetimeBudget": null
+}
+----
+
+[source,http]
+----
+PATCH /api/meta/accounts/{accountId}/ads/{adId}
+Content-Type: application/json
+
+{
+  "name": "Creative A",
+  "status": "PAUSED"
+}
+----
+
+Shortcut status endpoints are also available:
+
+* `PATCH /api/meta/accounts/{accountId}/campaigns/{campaignId}/status`
+* `PATCH /api/meta/accounts/{accountId}/adsets/{adSetId}/status`
+* `PATCH /api/meta/accounts/{accountId}/ads/{adId}/status`
+
+with body:
+
+[source,json]
+----
+{ "status": "PAUSED" }
+----
+
+Write statuses are normalized to upper case. The Command Center write API intentionally exposes only non-destructive state changes:
+
+* `ACTIVE`
+* `PAUSED`
+
+Archive/delete style lifecycle operations should be added as explicit endpoints if the product really needs them, rather than being accepted through the generic status update path.
+
+Budget fields are Meta currency subunits and must be greater than zero when present. For example, `5000` means `50.00` in a two-decimal currency such as PLN or EUR.
+
+Access control:
+
+* reads: `META_ADS_ADMIN`, `META_ADS_BUYER` or `META_ADS_VIEWER`
+* writes: `META_ADS_ADMIN` or `META_ADS_BUYER`
+
+=== Meta Ads Command Center
+
+Quality and cohort ingest endpoints:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/quality/snapshots
+POST /api/meta/accounts/{accountId}/quality/cohorts
+----
+
+These endpoints accept external commerce/order/support quality data. The service stores `productId` and `brandId` only as external references.
+
+Quality snapshots are upserted by owner, Meta account, date, campaign, ad set, ad, country, product and brand scope. Re-ingesting the same scope updates the snapshot instead of double-counting spend, revenue or purchases in dashboard metrics.
+
+Marketing cohorts are upserted by owner, Meta account, cohort date, campaign, ad set, country, product, brand and days-since-purchase scope. Re-ingesting the same cohort updates order-quality signals instead of multiplying refunds, chargebacks, support tickets or delivery complaints.
+
+Scaling recommendations check unhealthy cohorts against the same quality scope as the evaluated snapshot:
+owner, Meta account, campaign, ad set, country, product and brand. A bad cohort from another country,
+product or brand on the same ad set does not block scaling for a healthy scoped winner.
+
+When present, `countryCode` must be an ISO 3166-1 alpha-2 code. The ingest service trims it and normalizes it to uppercase before scope lookup and persistence, so `pl`, ` PL ` and `PL` map to the same quality/cohort row.
+
+PostgreSQL migrations also add null-safe unique indexes for these scopes. Nullable Meta dimensions such as campaign/adset/ad ids are coalesced in the index, so campaign-level or adset-level rows cannot be duplicated just because some dimensions are `NULL`.
+
+Ingest validation rejects negative spend/revenue/count values, invalid country codes, `refundRate` and `chargebackRate` outside `0..1`, `grossMarginRate > 1`, snapshot clicks greater than impressions, and cohort counts where repeat/refunded/chargeback orders are greater than total orders. This protects automation decisions from malformed commerce/support payloads.
+
+Durable recommendation workflow:
+
+[source,http]
+----
+GET  /api/meta/accounts/{accountId}/automation/policies
+GET  /api/meta/accounts/{accountId}/automation/policies/{policyId}
+POST /api/meta/accounts/{accountId}/automation/policies
+PATCH /api/meta/accounts/{accountId}/automation/policies/{policyId}
+POST /api/meta/accounts/{accountId}/automation/policies/{policyId}/enable
+POST /api/meta/accounts/{accountId}/automation/policies/{policyId}/disable
+DELETE /api/meta/accounts/{accountId}/automation/policies/{policyId}
+POST /api/meta/accounts/{accountId}/automation/evaluate
+GET  /api/meta/accounts/{accountId}/automation/recommendations
+GET  /api/meta/accounts/{accountId}/automation/recommendations/{id}
+POST /api/meta/accounts/{accountId}/automation/recommendations/{id}/approve
+POST /api/meta/accounts/{accountId}/automation/recommendations/{id}/reject
+----
+
+Automation policies are durable, owner/account-scoped threshold presets. A policy stores `name`,
+`description`, `policyType` (`SAFE_TEST`, `BALANCED`, `AGGRESSIVE_SCALE`, `CUSTOM`), `policyScope`,
+optional `scopeValue`, enabled state and all `RuleThresholds` fields. Supported scopes are:
+`GLOBAL_ACCOUNT`, `CAMPAIGN_TYPE`, `CAMPAIGN`, `PRODUCT` and `BRAND`.
+The service enforces one active policy per owner, Meta account, scope and scope value:
+`POST /policies/{policyId}/enable` disables only the previous active policy for the same scope before enabling
+the selected policy.
+The database also enforces the same invariant with partial unique index `uk_automation_policy_active_scope`.
+Before the index is created, migration `042` disables duplicate active rows and keeps the most recently updated
+policy active for each owner/account/scope/scopeValue.
+Non-global scopes require a `scopeValue`. For `CAMPAIGN_TYPE`, `scopeValue` is normalized to uppercase and must be
+one of `TEST`, `SCALING`, `RETARGETING` or `DPA`.
+Policy writes require `META_ADS_ADMIN`; read requires `META_ADS_ADMIN`, `META_ADS_BUYER` or `META_ADS_VIEWER`.
+
+[cols="1,3,2", options="header"]
+|===
+|Policy scope
+|Meaning
+|scopeValue
+
+|`GLOBAL_ACCOUNT`
+|Default policy for all quality snapshots on the Meta account.
+|Not sent / `null`
+
+|`CAMPAIGN_TYPE`
+|Policy for snapshots whose cached campaign has this local campaign type.
+|`TEST`, `SCALING`, `RETARGETING`, `DPA`
+
+|`CAMPAIGN`
+|Policy for one Meta campaign.
+|Meta campaign id, for example `120000000000000099`
+
+|`PRODUCT`
+|Policy for quality snapshots ingested with a product id.
+|External product id / UUID
+
+|`BRAND`
+|Policy for quality snapshots ingested with a brand id.
+|External brand id / UUID
+|===
+
+Example payload for a product-scoped policy:
+
+[source,json]
+----
+{
+  "name": "StrideFix safe scale",
+  "description": "Product-specific quality gates before scaling.",
+  "policyType": "BALANCED",
+  "policyScope": "PRODUCT",
+  "scopeValue": "b102e14f-0301-4cb1-806b-171bb8170b82",
+  "enabled": true,
+  "maxCpa": 80,
+  "minRoas": 1.8,
+  "scaleRoas": 2.8,
+  "maxRefundRate": 0.08,
+  "maxChargebackRate": 0.01,
+  "minPurchasesForScaling": 5
+}
+----
+
+`POST /automation/evaluate` may include `expansionCountryCodes`, for example `["CZ", "SK"]`. Country codes must be ISO 3166-1 alpha-2 values and are trimmed, upper-cased and deduplicated before persistence. When a snapshot is a healthy winner and no cohort-quality gate blocks it, the service stores both a scaling recommendation and a country-expansion recommendation.
+
+Scaling also requires at least `thresholds.minPurchasesForScaling` purchases in the evaluated snapshot. The default is `5`, so one accidental high-ROAS purchase does not create a scaling recommendation by itself.
+
+Spend guard has priority over scaling. If the evaluated snapshot reaches `thresholds.dailySpendLimit`, the service emits `STOP_LOSS` and does not emit `SCALE_WINNER` for the same snapshot even when ROAS and order-quality signals are otherwise healthy.
+
+Hard safety actions have priority over softer budget actions. If the same snapshot qualifies for `STOP_LOSS` or `PAUSE_AD_SET`, the service does not emit `CUT_BUDGET`; the user should not be asked to both reduce and pause the same ad set.
+
+`dateFrom` and `dateTo` on `POST /automation/evaluate` are inclusive. If both are provided, `dateFrom` must be before or equal to `dateTo`; otherwise the service returns `INVALID_REQUEST` instead of silently producing no recommendations.
+If the evaluate body is omitted, the service uses default evaluation inputs: the last 7 days, no campaign/adset/ad filter, no expansion countries and default or account policy thresholds.
+
+Threshold precedence for evaluation is deterministic: explicit request `thresholds` win first, then the most
+specific enabled `automation_policy` matching the evaluated snapshot, then `RuleThresholds.defaults()`.
+Specificity order is `CAMPAIGN`, `PRODUCT`, `BRAND`, `CAMPAIGN_TYPE`, then `GLOBAL_ACCOUNT`.
+Soft-deleted policies are ignored by list and evaluation.
+
+Repeated evaluation deduplicates pending recommendations by owner, account, quality snapshot and action. If the same snapshot/action already has a `PENDING_APPROVAL` recommendation, the endpoint returns the existing record instead of creating a duplicate or sending another alert delivery. PostgreSQL also enforces this with a partial unique index on pending `(owner_user_id, meta_account_id, quality_snapshot_id, action)` rows, so concurrent evaluations cannot create duplicate approval work for the same recommendation target.
+
+Recommendations that would execute Meta writes require the matching Meta target id in the quality snapshot. Budget, kill, scaling, spend-guard and country-expansion actions require `metaAdsetId`; creative rotation requires `metaAdId`. If the metrics are only campaign-level, the service stores an `ALERT` instead of a non-executable approval action.
+
+Only executable actions can be approved. `ALERT` and `KEEP` are informational and `POST /recommendations/{id}/approve` returns `INVALID_REQUEST` for them without creating an execution record.
+
+Executable approval maps recommendations to Meta command types:
+
+[cols="1,1,3", options="header"]
+|===
+|Recommendation action
+|Meta command
+|Effect
+
+|`CUT_BUDGET`
+|`CUT_ADSET_DAILY_BUDGET`
+|Sets the target ad set daily budget to the approved budget value or a multiplier-derived value.
+
+|`INCREASE_BUDGET`
+|`INCREASE_ADSET_DAILY_BUDGET`
+|Increases the target ad set daily budget.
+
+|`SCALE_WINNER`
+|`INCREASE_ADSET_DAILY_BUDGET`
+|Scales a winning ad set after ROAS, refund-adjusted ROAS, margin and quality gates pass.
+
+|`PAUSE_AD_SET`
+|`PAUSE_ADSET`
+|Pauses the target ad set.
+
+|`STOP_LOSS`
+|`PAUSE_ADSET`
+|Emergency pause for spend guard / stop-loss conditions.
+
+|`ROTATE_CREATIVE`
+|`ROTATE_CREATIVE`
+|Updates an ad to use an approved replacement creative.
+
+|`EXPAND_COUNTRIES`
+|`CLONE_WINNER_TO_COUNTRY`
+|Clones a winning setup into approved countries, initially through the command path.
+|===
+
+Approve is idempotent by `ownerUserId + idempotencyKey`. Repeating the same approve request for the same recommendation returns the existing `automation_action_execution` and does not call Meta again. Reusing an idempotency key for a different recommendation is rejected.
+
+Approve validates action-specific inputs before changing recommendation state. `approve.dailyBudget`, when provided, must be greater than zero. `EXPAND_COUNTRIES` requires a `creativeId` and at least one ISO 3166-1 alpha-2 country code from either the approve request or the stored recommendation. Request country codes are trimmed, upper-cased, deduplicated and validated before command execution. `ROTATE_CREATIVE` also requires `creativeId`.
+
+Expired recommendations are marked `EXPIRED` durably and no action execution or Meta write call is created.
+
+Evaluation stores recommendations with one of:
+
+* `PENDING_APPROVAL`
+* `APPROVED`
+* `REJECTED`
+* `EXECUTING`
+* `COMPLETED`
+* `FAILED`
+* `EXPIRED`
+
+Approve executes through the account-scoped Meta command path. Duplicate approvals with the same `idempotencyKey` return the existing execution and do not repeat the Meta side effect.
+
+If the account-scoped Meta command path returns a failure or throws an unexpected runtime exception, the service stores the action execution as `FAILED`, marks the recommendation as `FAILED` and records `lastError`. This keeps the approve audit trail durable even when Meta account state, token health or downstream SDK behavior fails after approval.
+
+An approve `idempotencyKey` is scoped to one owner and one recommendation. Reusing the same key for a different recommendation is rejected with `INVALID_REQUEST`; retries of the same recommendation return the original execution.
+
+For budget and scaling recommendations, `approve.dailyBudget` can be used as an explicit override. If it is omitted, the service derives the target budget from the latest synced ad set `dailyBudget` and the recommendation multiplier. This requires the Meta ad set read model to have been refreshed.
+
+Command Center dashboard endpoints for BFF:
+
+[source,http]
+----
+GET /api/meta/accounts/{accountId}/command-center/overview?dateFrom=&dateTo=
+GET /api/meta/accounts/{accountId}/command-center/campaigns?page=0&size=20&search=&status=&effectiveStatus=
+GET /api/meta/accounts/{accountId}/command-center/adsets?page=0&size=20&search=&campaignId=&status=&effectiveStatus=
+GET /api/meta/accounts/{accountId}/command-center/quality
+GET /api/meta/accounts/{accountId}/command-center/cohorts
+----
+
+The overview includes spend, revenue, CPA, AOV, ROAS, MER, CVR, gross margin, contribution margin, refund-adjusted ROAS, support burden, delivery complaints, cash conversion cycle and execution/recommendation counts. It also exposes read-model freshness timestamps: `lastMetaDataPulledAt`, `lastCampaignsPulledAt`, `lastAdSetsPulledAt`, `lastAdsPulledAt` and `lastInsightsPulledAt`. These values come from the latest `last_synced_at` stored after pulling data from the Meta ad account and are separate from account token health checks.
+Campaign and ad set read-model endpoints are paginated. They return `items`, `page`, `size`, `totalElements`, `totalPages`, `first` and `last`. `size` is capped at `100`. Campaigns can be filtered by `search`, `status` and `effectiveStatus`; ad sets also support `campaignId`. `search` matches names and Meta IDs and is applied before pagination.
+
+`dateFrom` and `dateTo` are inclusive. If both are provided, `dateFrom` must be before or equal to `dateTo`; otherwise the service returns `INVALID_REQUEST` instead of an empty dashboard that could hide a caller bug.
+
+Overview contribution margin and refund-adjusted ROAS are calculated from aggregated money values: summed gross-margin value, summed refund value, summed chargeback value and summed attributed refund/chargeback adjustments. This avoids changing business totals because an intermediate weighted rate was rounded for presentation.
+
+=== Creative Assets
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/assets/images/upload-from-storage
+POST /api/meta/accounts/{accountId}/assets/videos/upload-from-storage
+Content-Type: application/json
+
+{
+  "storagePath": "uploads/creative-1.png",
+  "originalFilename": "creative-1.png",
+  "mimeType": "image/png",
+  "sizeBytes": 123456,
+  "checksum": "sha256..."
+}
+----
+
+The service reads the object from MinIO/S3-compatible storage and uploads it to Meta. Images store `metaImageHash`; videos store `metaVideoId`.
+
+Upload validation happens before the Meta SDK call:
+
+* `storagePath` must be a relative object key.
+* image uploads currently accept `image/jpeg`, `image/png`, `image/gif` and `image/webp`.
+* video uploads currently accept `video/mp4`, `video/quicktime` and `video/webm`.
+* `sizeBytes` must be greater than zero and must match the downloaded object size.
+* `checksum`, when present, must be a SHA-256 hex value with optional `sha256:` prefix and must match the downloaded object content.
+
+=== Ad Creatives
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/creatives
+Content-Type: application/json
+
+{
+  "assetId": "uuid",
+  "name": "Creative 1",
+  "headline": "Headline",
+  "primaryText": "Primary text",
+  "description": "Description",
+  "cta": "LEARN_MORE",
+  "landingUrl": "https://example.com"
+}
+----
+
+Creates a Meta `AdCreative` from previously uploaded image/video assets.
+`landingUrl` must be an absolute `http` or `https` URL. `cta`, when present, is normalized to uppercase and must be a Meta call-to-action token such as `LEARN_MORE`.
+
+Supported creative formats:
+
+* `SINGLE_IMAGE` - default format, uses uploaded image asset with `metaImageHash`.
+* `SINGLE_VIDEO` - uses uploaded video asset with `metaVideoId` and builds Meta `object_story_spec.video_data`; requires `pageId` on the Meta account.
+* `CAROUSEL` - uses `carouselCards` with 2-10 uploaded image/video assets and builds Meta `object_story_spec.link_data.child_attachments`; requires `pageId` on the Meta account.
+* `COLLECTION` - uses `carouselCards`, `instantExperienceId` and Meta `collection_video` link data; requires `pageId` on the Meta account.
+* `DPA_CATALOG` - uses `productCatalogId` and `productSetId`, does not require uploaded assets, and builds catalog template data with product placeholders; requires `pageId` on the Meta account.
+
+Example carousel payload:
+
+[source,json]
+----
+{
+  "name": "Carousel 1",
+  "headline": "Main headline",
+  "primaryText": "Primary text",
+  "description": "Description",
+  "cta": "SHOP_NOW",
+  "landingUrl": "https://example.com",
+  "format": "CAROUSEL",
+  "carouselCards": [
+    {
+      "assetId": "uuid-1",
+      "headline": "Card 1",
+      "description": "Card 1 description",
+      "cta": "LEARN_MORE",
+      "landingUrl": "https://example.com/1"
+    },
+    {
+      "assetId": "uuid-2",
+      "headline": "Card 2",
+      "description": "Card 2 description",
+      "cta": "SHOP_NOW",
+      "landingUrl": "https://example.com/2"
+    }
+  ]
+}
+----
+
+Example collection payload:
+
+Create Instant Experience first:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/instant-experiences
+Content-Type: application/json
+
+{
+  "name": "Collection Instant Experience",
+  "pageId": "123456789",
+  "backgroundColor": "#FFFFFF",
+  "published": false,
+  "hidden": false,
+  "enableSwipeToOpen": true,
+  "elements": [
+    {
+      "elementType": "TEXT",
+      "payloadJson": "{\"text\":\"Collection headline\"}"
+    },
+    {
+      "elementType": "PHOTO",
+      "payloadJson": "{\"photo_id\":\"987654321\"}"
+    }
+  ]
+}
+----
+
+If `pageId` is omitted, the service uses `meta_accounts.page_id`. Elements are created through the page `canvas_elements` edge, then the canvas is created through the page `canvases` edge with `body_element_ids`. Supported element types are `TEXT`, `PHOTO`, `VIDEO`, `BUTTON`, `CAROUSEL`, `HEADER`, `FOOTER`, `PRODUCT_SET`, `PRODUCT_LIST`, `LEAD_FORM`, `STORE_LOCATOR`, `TEMPLATE_VIDEO` and `EXISTING_POST`. Each `payloadJson` must be a JSON object and is stored in `meta_instant_experiences` together with response/error audit data.
+
+Use the returned `metaCanvasId` as `instantExperienceId` in the collection creative:
+
+[source,json]
+----
+{
+  "name": "Collection 1",
+  "headline": "Collection headline",
+  "primaryText": "Primary text",
+  "description": "Description",
+  "cta": "SHOP_NOW",
+  "landingUrl": "https://example.com",
+  "format": "COLLECTION",
+  "instantExperienceId": "canvas-123",
+  "carouselCards": [
+    {
+      "assetId": "uuid-1",
+      "headline": "Card 1",
+      "description": "Card 1 description",
+      "landingUrl": "https://example.com/1"
+    },
+    {
+      "assetId": "uuid-2",
+      "headline": "Card 2",
+      "description": "Card 2 description",
+      "landingUrl": "https://example.com/2"
+    }
+  ]
+}
+----
+
+Example DPA catalog creative payload:
+
+[source,json]
+----
+{
+  "name": "DPA catalog creative",
+  "cta": "SHOP_NOW",
+  "format": "DPA_CATALOG",
+  "productCatalogId": "catalog-123",
+  "productSetId": "product-set-123"
+}
+----
+
+Example placement-specific creative customization for a carousel:
+
+[source,json]
+----
+{
+  "name": "Carousel reels variant",
+  "headline": "Default headline",
+  "primaryText": "Default primary text",
+  "description": "Default description",
+  "cta": "SHOP_NOW",
+  "landingUrl": "https://example.com",
+  "format": "CAROUSEL",
+  "carouselCards": [
+    {
+      "assetId": "uuid-1",
+      "headline": "Card 1",
+      "landingUrl": "https://example.com/1"
+    },
+    {
+      "assetId": "uuid-2",
+      "headline": "Card 2",
+      "landingUrl": "https://example.com/2"
+    }
+  ],
+  "placementCustomizationRules": [
+    {
+      "placement": {
+        "publisherPlatforms": ["instagram"],
+        "instagramPositions": ["reels", "story"]
+      },
+      "name": "Reels headline",
+      "message": "Short reels primary text",
+      "imageHash": "meta-image-hash"
+    }
+  ]
+}
+----
+
+Placement customization can also use `customizationSpecJson` when BFF needs to pass a Meta-shaped customization spec directly. Locally built placement specs support `publisherPlatforms`, `facebookPositions`, `instagramPositions`, `messengerPositions` and `audienceNetworkPositions`.
+
+=== Full Launch Flow
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/launch/full
+Content-Type: application/json
+
+{
+  "name": "PL product test",
+	  "brandId": "brand-1",
+	  "productId": "product-1",
+	  "campaignType": "TEST",
+	  "preset": "SALES",
+	  "publish": false,
+	  "adSets": [
+    {
+      "name": "PL broad",
+      "dailyBudget": 5000,
+      "billingEvent": "IMPRESSIONS",
+      "optimizationGoal": "OFFSITE_CONVERSIONS",
+      "targetingJson": "{\"geo_locations\":{\"countries\":[\"PL\"]}}",
+      "promotedObjectJson": "{\"pixel_id\":\"123\",\"custom_event_type\":\"PURCHASE\"}",
+      "placement": {
+        "publisherPlatforms": ["facebook", "instagram"],
+        "facebookPositions": ["feed"],
+        "instagramPositions": ["stream", "reels", "story"]
+      }
+    }
+  ],
+  "creatives": [
+    {
+      "name": "Creative 1",
+      "assetId": "uuid",
+      "headline": "Headline",
+      "primaryText": "Primary text",
+      "description": "Description",
+      "cta": "LEARN_MORE",
+      "landingUrl": "https://example.com"
+    }
+  ],
+  "ads": [
+    {
+      "name": "Ad 1",
+      "adSetName": "PL broad",
+      "creativeName": "Creative 1"
+    }
+  ]
+}
+----
+
+For `SALES` launches, ad set defaults align with conversion optimization: missing `optimizationGoal` becomes `OFFSITE_CONVERSIONS`, and if `promotedObjectJson` is omitted the service builds `{"pixel_id":"...","custom_event_type":"PURCHASE"}` from the account `pixelId`. If neither account `pixelId` nor explicit `promotedObjectJson` is present, the launch fails locally before the first Meta write call. For non-SALES presets, `promoted_object` is sent only when `promotedObjectJson` is explicitly provided; the service no longer sends an empty `{}` promoted object.
+
+`campaignType=DPA` requires `productSetId`, uses `SALES`, sends ad set `promoted_object.product_set_id` when no explicit promoted object is provided, and requires `DPA_CATALOG` creatives. `productCatalogId`/`productSetId` identify Meta catalog resources. This service now has a backend MVP for creating catalogs, product sets, feeds and single products, while the source of product/business ownership remains outside this microservice.
+
+Preflight validation can be run without creating anything in Meta:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/launch/full/validate
+Authorization: Bearer <jwt>
+Content-Type: application/json
+----
+
+The response is `MetaFullLaunchValidationResponse`:
+
+[source,json]
+----
+{
+  "valid": true,
+  "message": "Launch request is valid for local Meta preflight checks",
+  "warnings": [
+    "DPA launch assumes productCatalogId/productSetId already exist and are usable by the Meta account"
+  ]
+}
+----
+
+Minimal DPA full launch payload:
+
+[source,json]
+----
+{
+  "name": "PL DPA test",
+  "brandId": "brand-1",
+  "productId": "product-1",
+  "campaignType": "DPA",
+  "preset": "SALES",
+  "publish": false,
+  "productCatalogId": "catalog-123",
+  "productSetId": "product-set-123",
+  "adSets": [
+    {
+      "name": "PL product set",
+      "dailyBudget": 5000,
+      "billingEvent": "IMPRESSIONS",
+      "optimizationGoal": "OFFSITE_CONVERSIONS",
+      "targetingJson": "{\"geo_locations\":{\"countries\":[\"PL\"]}}"
+    }
+  ],
+  "creatives": [
+    {
+      "name": "DPA Creative 1",
+      "cta": "SHOP_NOW",
+      "format": "DPA_CATALOG"
+    }
+  ],
+  "ads": [
+    {
+      "name": "DPA Ad 1",
+      "adSetName": "PL product set",
+      "creativeName": "DPA Creative 1"
+    }
+  ]
+}
+----
+
+`publish` defaults to `false`. In that mode the service creates Meta campaign, ad sets and ads as `PAUSED`, which is the safest path for manual review in Ads Manager. When `"publish": true`, the service still creates every object as `PAUSED` first, then after successful ad creation enters the `PUBLISH` step and activates ads first, ad sets second and the campaign last.
+
+After successful ad creation/publish, the service enters `READBACK` and immediately fetches the created campaign, ad sets and ads from Meta into the local read model. If that readback fails, the launch request is marked failed at `READBACK`, which keeps the failure visible instead of silently hiding a stale local cache.
+
+Before the first Meta write call, the launch service validates the local launch graph:
+
+* `adSets`, `creatives` and `ads` must be non-empty.
+* `adSet.name` values must be unique after trimming because ads reference ad sets by name.
+* `creative.name` values must be unique after trimming because ads reference creatives by name.
+* each ad must reference an existing `adSetName` and `creativeName`.
+* `adSet.dailyBudget`, when present, must be greater than zero.
+* `adSet.targetingJson` and `adSet.promotedObjectJson`, when present, must be valid JSON objects.
+* `adSet.placement`, when present, is merged into Meta targeting using allowed publisher-platform and position values.
+* each non-DPA creative must provide an absolute `http`/`https` `landingUrl`, and every referenced asset must belong to the same owner/account.
+* `creative.cta`, when present, is normalized to uppercase and must be a Meta call-to-action token such as `LEARN_MORE`.
+* `SINGLE_IMAGE` creatives require `assetId` referencing an uploaded `IMAGE` asset with `metaImageHash`.
+* `SINGLE_VIDEO` creatives require `assetId` referencing an uploaded `VIDEO` asset with `metaVideoId` and require account `pageId`.
+* `CAROUSEL` creatives require `carouselCards` with 2-10 uploaded image/video assets, card headlines and account `pageId`.
+* `COLLECTION` creatives require `carouselCards` with 2-10 uploaded image/video assets, `instantExperienceId` and account `pageId`.
+* `DPA_CATALOG` creatives require `productCatalogId`, `productSetId` and account `pageId`; `landingUrl` may be omitted so Meta product placeholders can be used.
+* `placementCustomizationRules`, when present, must include either a valid placement object or a JSON-object `customizationSpecJson`.
+* `idempotencyKey`, when present, is trimmed and used as the duplicate-protection key for the same owner and Meta account.
+
+The request is saved in `meta_full_launch_requests` with `idempotency_key`, created Meta object ID JSON fields, retry metadata, `current_step`, compensation status and error context. `meta_ad_set_ids_json` and `meta_creative_ids_json` are stored as reference-key maps, so retries can rebuild ad dependencies without recreating earlier steps. `MetaFullLaunchResponse` exposes `retryAttempts`, `nextRetryAt`, `lastRetryAt` and `retryMessage` for BFF/operator visibility. Repeating the same launch payload with the same `idempotencyKey` returns the existing request and does not create another Meta campaign. Reusing the same key with a different payload is rejected locally.
+
+Current steps:
+
+* `ACCEPTED`
+* `CREATE_CAMPAIGN`
+* `CREATE_ADSETS`
+* `UPLOAD_OR_REUSE_ASSETS`
+* `CREATE_CREATIVES`
+* `CREATE_ADS`
+* `PUBLISH`
+* `READBACK`
+* `COMPLETED`
+* `FAILED`
+
+Prometheus exposes launch metrics:
+
+* `meta_full_launch_total{outcome,step,campaign_type}` - count of completed/failed launch attempts by final step and campaign type.
+* `meta_full_launch_duration_seconds{outcome,campaign_type}` - launch duration timer.
+
+Automatic retry is controlled by:
+
+* `app.meta.full-launch-retry.enabled`
+* `app.meta.full-launch-retry.delay-ms`
+* `app.meta.full-launch-retry.batch-size`
+* `app.meta.full-launch-retry.max-attempts`
+* `app.meta.full-launch-retry.initial-delay`
+* `app.meta.full-launch-retry.max-delay`
+
+The full flow can be executed synchronously:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/launch/full
+----
+
+or accepted asynchronously through transactional outbox and RabbitMQ:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/launch/full/async
+GET /api/meta/accounts/{accountId}/launch/full/{requestId}
+POST /api/meta/accounts/{accountId}/launch/full/{requestId}/retry
+----
+
+Async launch stores `meta_full_launch_requests`, enqueues `MetaFullLaunchRequested` into `outbox_events`, publishes to routing key `meta.full.launch.requested`, and consumes from queue `meta.ads.full-launch`. Outbox publishing is retried by the existing outbox router. `GET /launch/full/{requestId}` is the BFF/frontend polling endpoint for saga state and returns `status`, `currentStep`, created Meta object IDs, compensation state and `errorMessage`. Re-sending the same async launch with the same `idempotencyKey` returns the existing request and does not create another Meta campaign. A failed/pending full launch request can be manually re-enqueued through the retry endpoint. A stale `PROCESSING` request can also be re-enqueued after the processing timeout window, which prevents a crashed worker from leaving the request permanently stuck. If a launch fails after creating Meta objects, the service records the created campaign/adset/creative/ad IDs and attempts review-safe compensation by pausing ads first, then ad sets, then campaign. Retrying a failed request that already created Meta objects is blocked until `compensation_status=COMPLETED`; once retry runs, the launcher reuses stored IDs and continues from missing later steps instead of recreating campaign/adsets/creatives/ads. `MetaFullLaunchRetryScheduler` automatically re-enqueues due failed requests with backoff using `next_retry_at`, `retry_attempts`, and `last_retry_at`.
+
+=== Meta API Rate Limiting
+
+Account-scoped Meta SDK calls are guarded by `MetaApiRateLimiter`. The limiter keeps an in-memory token bucket per `meta_accounts.id` and blocks only the account that exhausted its quota. It covers health checks, targeting search, campaign/adset/ad reads and writes, asset upload, creative creation, full launch writes/readback and automation command execution. The default configuration is:
+
+[source,yaml]
+----
+app.meta.rate-limit.enabled: true
+app.meta.rate-limit.permits-per-minute: 30
+app.meta.rate-limit.burst: 10
+app.meta.rate-limit.cooldown: PT30M
+----
+
+When the local bucket is empty, endpoints fail before calling Meta and return:
+
+[source,http]
+----
+HTTP/1.1 429 Too Many Requests
+Retry-After: 90
+
+{"status":"META_RATE_LIMITED","message":"..."}
+----
+
+When Meta itself returns a request-limit error such as Graph API `code=17` / `error_subcode=2446079`, the limiter opens `cooldown` for that account. BFF/frontend should stop submitting new Meta writes for that account until `Retry-After` passes and should keep polling existing saga status instead of re-sending launch requests.
+
+==== Data Consistency During Rate Limiting
+
+Meta Marketing API calls are external side effects, so this service treats Meta data as eventually consistent. The service protects local consistency in the read model, but it cannot make Meta writes transactional.
+
+Read-side behavior:
+
+* Normal campaign list/detail/hierarchy endpoints read from the local database cache and do not call Meta live.
+* A throttled Meta account does not clear or overwrite cached `meta_campaigns`, `meta_ad_sets`, `meta_ads`, `meta_ad_creatives_cache` or `meta_campaign_metrics` rows.
+* `MetaCampaignSyncService` refreshes campaigns, ad sets, ads and insights as separate sections. If one section is rate-limited or fails, that section is recorded in `failedSections`, returns zero refreshed rows for that run and leaves the previous cached rows available.
+* `POST /api/meta/accounts/{accountId}/campaigns/{campaignId}/refresh` performs live campaign/adset/ad reads first and only then upserts the selected campaign snapshot. If Meta throttles one of those reads, the previous local snapshot remains visible.
+* Read-model freshness is exposed through `lastMetaDataPulledAt`, `lastCampaignsPulledAt`, `lastAdSetsPulledAt`, `lastAdsPulledAt`, `lastInsightsPulledAt` and campaign hierarchy `lastSyncedAt`. BFF should display these timestamps instead of implying live Meta state when a throttle is active.
+
+Write-side behavior:
+
+* Full launch is idempotent by `(owner_user_id, meta_account_id, idempotency_key)`. Replaying the same payload with the same key returns the existing `meta_full_launch_requests` row and does not create another campaign.
+* The launch saga stores every created Meta object ID it receives: `meta_campaign_id`, `meta_ad_set_ids_json`, `meta_creative_ids_json` and `meta_ad_ids_json`.
+* If rate limiting happens after some Meta objects were created, the request is marked `FAILED` at the current step and the service attempts compensation by pausing ads, then ad sets, then the campaign.
+* Retrying a failed request with created Meta objects is blocked until `compensation_status=COMPLETED`. After compensation, retry resumes from stored IDs and continues from the missing later step instead of recreating earlier objects.
+* If rate limiting happens during compensation or readback, local state may temporarily differ from Meta. The request remains visible with failure/compensation metadata, and the cache is reconciled by a later successful retry, scheduled sync or force refresh.
+
+Known limitations:
+
+* `MetaApiRateLimiter` cooldown state is in memory. After an application restart the local cooldown is reset, although Meta can still reject calls until its own quota window recovers.
+* Meta may accept a write and then rate-limit the following readback. In that case the created object exists in Meta, but the local read model can remain stale until a later sync.
+* Editing an ad creative creates a replacement Meta creative and then updates the ad to reference it. If Meta throttles between those two calls, an unused creative can remain in Meta and should be reconciled manually or by a future cleanup job.
+* The service intentionally avoids automatic rapid retries from BFF/UI. Clients should honor `Retry-After`, keep polling existing saga status and reuse idempotency keys for the same business operation.
+
+=== Ad Sets
+
+[source,http]
+----
+GET /api/meta/accounts/{accountId}/campaigns/{campaignId}/adsets
+----
+
+Returns ad sets for one owner-scoped Meta account campaign.
+
+=== Ads
+
+[source,http]
+----
+GET /api/meta/accounts/{accountId}/campaigns/{campaignId}/ads
+----
+
+Returns ads for one owner-scoped Meta account campaign.
+
+=== Insights
+
+[source,http]
+----
+GET /api/meta/accounts/{accountId}/campaign-insights?datePreset=last_30d
+----
+
+Returns campaign-level insight rows.
+
+Fields currently included:
+
+* date range
+* campaign ID
+* campaign name
+* spend
+* impressions
+* reach
+* frequency
+* clicks
+* CPC
+* CPM
+* CTR
+* purchases
+* purchase value
+* purchase ROAS
+* website purchase ROAS
+
+=== Meta Webhooks
+
+Webhook verification endpoint used by Meta Developers:
+
+[source,http]
+----
+GET /api/meta/webhooks?hub.mode=subscribe&hub.verify_token={token}&hub.challenge={challenge}
+----
+
+The `{token}` must match `app.meta.graph.webhook-verify-token` / `META_WEBHOOK_VERIFY_TOKEN`.
+
+Webhook receiver:
+
+[source,http]
+----
+POST /api/meta/webhooks
+X-Hub-Signature-256: sha256=...
+Content-Type: application/json
+----
+
+Events are persisted in `meta_webhook_events`. If `META_APP_SECRET` is configured, the service requires and verifies the HMAC SHA-256 `X-Hub-Signature-256` signature. Invalid JSON payloads are persisted with `objectType=invalid_json` and status `INVALID`; a valid HMAC alone is not enough to mark an unparsable webhook as verified. Accepted payloads store `payloadSha256`, and repeated accepted payloads are audited as `DUPLICATE` so downstream processors can stay idempotent. Current verification statuses:
+
+* `VERIFIED`
+* `RECEIVED`
+* `DUPLICATE`
+* `INVALID`
+
+Accepted `VERIFIED` and `RECEIVED` events start with `processingStatus=PENDING`. `MetaWebhookProcessingScheduler` periodically claims due events and runs the first registered `MetaWebhookEventHandler` that supports the event. The built-in change handler extracts `entry[].changes[]`, audits every change in `meta_webhook_changes` and applies campaign/ad set/ad changes to existing read-model rows. The fallback handler marks non-domain audited events as processed. Failed handler attempts are retried with backoff; after `app.meta.webhook-processing.max-attempts`, the event is marked `DEAD_LETTER` with `processingError`.
+
+Webhook processing is controlled by:
+
+* `app.meta.webhook-processing.enabled`
+* `app.meta.webhook-processing.delay-ms`
+* `app.meta.webhook-processing.batch-size`
+* `app.meta.webhook-processing.max-attempts`
+* `app.meta.webhook-processing.initial-delay`
+* `app.meta.webhook-processing.max-delay`
+
+Processing statuses:
+
+* `PENDING`
+* `PROCESSING`
+* `PROCESSED`
+* `FAILED`
+* `DEAD_LETTER`
+* `SKIPPED`
+
+Meta app webhook subscription automation:
+
+[source,http]
+----
+POST /api/meta/webhooks/subscriptions
+Content-Type: application/json
+
+{
+  "object": "page",
+  "callbackUrl": "https://api.example.com/api/meta/webhooks",
+  "fields": ["feed", "messages"],
+  "verifyToken": "optional-token-or-configured-default",
+  "includeValues": true
+}
+
+GET /api/meta/webhooks/subscriptions
+----
+
+Subscription management requires `META_ADS_ADMIN`. The service calls Meta's app `/{appId}/subscriptions` edge using the configured app access token shape `appId|appSecret`; `verifyToken` defaults to `app.meta.graph.webhook-verify-token` when omitted. Attempts are audited in `meta_webhook_subscriptions`.
+
+Current scope is receive, audit, generic processing lifecycle, generic `entry[].changes[]` extraction into `meta_webhook_changes`, campaign/ad set/ad read-model updates for known objects and app subscription automation. Additional processors for other change fields can be added as higher-precedence `MetaWebhookEventHandler` implementations.
+
+=== Meta Conversions API
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/conversions/events
+Content-Type: application/json
+
+{
+  "pixelId": "123",
+  "eventName": "Purchase",
+  "eventTime": 1750000000,
+  "eventId": "order-123",
+  "actionSource": "website",
+  "eventSourceUrl": "https://shop.example/checkout",
+  "email": "buyer@example.com",
+  "clientIpAddress": "127.0.0.1",
+  "clientUserAgent": "Mozilla/5.0",
+  "fbp": "fb.1.1750000000000.1234567890",
+  "fbc": "fb.1.1750000000000.IwAR2_ab-C",
+  "value": 199.99,
+  "currency": "PLN",
+  "orderId": "order-123",
+  "testEventCode": "TEST123",
+  "dataProcessingOptions": ["LDU"],
+  "dataProcessingOptionsCountry": 1,
+  "dataProcessingOptionsState": 1000
+}
+----
+
+The service sends one event to `/{pixelId}/events`, using the encrypted token from `meta_accounts`. Email, phone and external id are normalized by field type and SHA-256 hashed before being sent; `fbp` and `fbc` (the browser's `_fbp`/`_fbc` cookies or a click id built from `fbclid`) go to `user_data` unchanged, as Meta requires. `actionSource` defaults to `website`, is normalized to lowercase, and must be one of `email`, `website`, `app`, `phone_call`, `chat`, `physical_store`, `system_generated`, `business_messaging` or `other`. `eventSourceUrl` is required for `website` events, and at least one supported `user_data` field must be present. `eventTime` is required, must be a positive Unix timestamp in seconds and cannot be older than 7 days. Limited Data Use is supported through `dataProcessingOptions=["LDU"]`; when used, `dataProcessingOptionsCountry` must be `0` or `1` and `dataProcessingOptionsState` must be `0` or `1000`. Requests and responses are audited in `meta_conversions_events`. If `eventId` is present and a matching `SENT` row already exists for the same owner, account, pixel and event name, the service returns that audit row without calling Meta again.
+
+Batch sends use one Meta `/{pixelId}/events` call with multiple items in `data`:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/conversions/events/batch
+Content-Type: application/json
+
+{
+  "pixelId": "123",
+  "testEventCode": "TEST123",
+  "events": [
+    {
+      "eventName": "Purchase",
+      "eventTime": 1750000000,
+      "eventId": "order-123",
+      "actionSource": "website",
+      "eventSourceUrl": "https://shop.example/checkout",
+      "email": "buyer@example.com",
+      "value": 199.99,
+      "currency": "PLN"
+    }
+  ]
+}
+----
+
+Batch size is capped at 1000 events. Each event is still audited separately, and events already marked `SENT` by the same owner/account/source/event name/event id are skipped without another Meta call.
+
+Offline dataset events use the same Conversions API payload shape and are sent to `/{datasetId}/events`. If `actionSource` is omitted, offline sends default to `physical_store`:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/conversions/offline-events
+Content-Type: application/json
+
+{
+  "datasetId": "offline-dataset-123",
+  "eventName": "Purchase",
+  "eventTime": 1750000000,
+  "eventId": "offline-order-123",
+  "email": "buyer@example.com",
+  "externalId": "customer-123",
+  "value": 199.99,
+  "currency": "PLN",
+  "customData": {
+    "store_id": "warsaw-1"
+  }
+}
+----
+
+Offline batch sends are available at:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/conversions/offline-events/batch
+----
+
+Browser/server/offline deduplication monitoring groups local audit rows by conversion source, event name and event id:
+
+[source,http]
+----
+GET /api/meta/accounts/{accountId}/conversions/deduplication?from=2026-06-21T00:00:00Z&to=2026-06-22T00:00:00Z
+----
+
+Failed events are scheduled for retry with:
+
+* `app.meta.conversions-retry.enabled`
+* `app.meta.conversions-retry.delay-ms`
+* `app.meta.conversions-retry.batch-size`
+* `app.meta.conversions-retry.max-attempts`
+* `app.meta.conversions-retry.initial-delay`
+* `app.meta.conversions-retry.max-delay`
+
+Current scope is single-event, batch and offline-dataset send/audit with local sent-event idempotency and scheduled retry for failed events. `GET /deduplication` groups accepted audit rows by conversion source, event name and event id to show browser/server/offline channel coverage.
+
+=== Product Catalogs For DPA
+
+Create product catalog:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/catalogs
+Content-Type: application/json
+
+{
+  "name": "Main Product Catalog",
+  "businessId": "123456789",
+  "vertical": "COMMERCE"
+}
+----
+
+If `businessId` is omitted, the service uses `meta_accounts.business_id`. The request is sent to the business `owned_product_catalogs` edge and audited in `meta_catalogs`.
+
+Create product set:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/catalogs/{catalogId}/product-sets
+Content-Type: application/json
+
+{
+  "name": "All winners",
+  "filterJson": "{\"retailer_id\":{\"is_any\":[\"SKU-1\"]}}"
+}
+----
+
+`filterJson` must be a JSON object and is sent as Meta's product set `filter`. The response stores `metaProductSetId`; use that value as DPA `productSetId` in full launch.
+
+Create product feed:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/catalogs/{catalogId}/feeds
+Content-Type: application/json
+
+{
+  "name": "Daily feed",
+  "feedUrl": "https://example.com/meta-feed.csv",
+  "scheduleJson": "{\"interval\":\"DAILY\",\"hour\":3}"
+}
+----
+
+`feedUrl` must be an absolute `http`/`https` URL. `scheduleJson`, when provided, must be a JSON object.
+
+Create single catalog product:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/catalogs/{catalogId}/products
+Content-Type: application/json
+
+{
+  "retailerId": "SKU-1",
+  "name": "Product",
+  "description": "Catalog product",
+  "availability": "IN_STOCK",
+  "condition": "NEW",
+  "price": "99.99",
+  "currency": "PLN",
+  "url": "https://example.com/products/sku-1",
+  "imageUrl": "https://example.com/products/sku-1.jpg",
+  "brand": "Brand"
+}
+----
+
+Availability is normalized to Meta catalog values such as `in stock`; condition is normalized to `new`, `refurbished` or `used`; currency must be ISO 4217. The service stores request/response/error audit rows in `meta_catalog_products`.
+
+Bulk mutate catalog products:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/catalogs/{catalogId}/products/batch
+Content-Type: application/json
+
+{
+  "requests": [
+    {
+      "operation": "CREATE",
+      "product": {
+        "retailerId": "SKU-1",
+        "name": "Product",
+        "availability": "IN_STOCK",
+        "condition": "NEW",
+        "price": "99.99",
+        "currency": "PLN",
+        "url": "https://example.com/products/sku-1",
+        "imageUrl": "https://example.com/products/sku-1.jpg",
+        "brand": "Brand"
+      }
+    },
+    {
+      "operation": "DELETE",
+      "retailerId": "SKU-OLD"
+    }
+  ]
+}
+----
+
+Bulk operations support `CREATE`, `UPDATE` and `DELETE`. Create/update items reuse the same local validation as single product writes; delete requires `retailerId`. The request is sent to Meta's catalog batch edge and audited in `meta_catalog_product_batches`.
+
+Local audit endpoints:
+
+[source,http]
+----
+GET /api/meta/accounts/{accountId}/catalogs
+GET /api/meta/accounts/{accountId}/catalogs/{catalogId}/product-sets
+GET /api/meta/accounts/{accountId}/catalogs/{catalogId}/feeds
+GET /api/meta/accounts/{accountId}/catalogs/{catalogId}/products
+GET /api/meta/accounts/{accountId}/catalogs/{catalogId}/products/batches
+----
+
+Catalog lifecycle includes create, update, manual sync, scheduled sync and delete for root catalogs, product sets, product feeds and single catalog products:
+
+[source,http]
+----
+PATCH /api/meta/accounts/{accountId}/catalogs/{catalogId}
+Content-Type: application/json
+
+{
+  "name": "Updated Product Catalog",
+  "vertical": "COMMERCE"
+}
+
+POST /api/meta/accounts/{accountId}/catalogs/{catalogId}/sync
+DELETE /api/meta/accounts/{accountId}/catalogs/{catalogId}
+
+PATCH /api/meta/accounts/{accountId}/catalogs/{catalogId}/product-sets/{productSetId}
+POST /api/meta/accounts/{accountId}/catalogs/{catalogId}/product-sets/{productSetId}/sync
+DELETE /api/meta/accounts/{accountId}/catalogs/{catalogId}/product-sets/{productSetId}
+
+PATCH /api/meta/accounts/{accountId}/catalogs/{catalogId}/feeds/{feedId}
+POST /api/meta/accounts/{accountId}/catalogs/{catalogId}/feeds/{feedId}/sync
+DELETE /api/meta/accounts/{accountId}/catalogs/{catalogId}/feeds/{feedId}
+GET /api/meta/accounts/{accountId}/catalogs/{catalogId}/feeds/{feedId}/uploads
+POST /api/meta/accounts/{accountId}/catalogs/{catalogId}/feeds/{feedId}/uploads/poll
+
+PATCH /api/meta/accounts/{accountId}/catalogs/{catalogId}/products/{productId}
+POST /api/meta/accounts/{accountId}/catalogs/{catalogId}/products/{productId}/sync
+DELETE /api/meta/accounts/{accountId}/catalogs/{catalogId}/products/{productId}
+POST /api/meta/accounts/{accountId}/catalogs/{catalogId}/products/batch
+----
+
+Scheduled catalog sync is controlled by:
+
+* `app.meta.catalog-sync.enabled`
+* `app.meta.catalog-sync.delay-ms`
+* `app.meta.catalog-sync.batch-size`
+* `app.meta.catalog-sync.stale-after`
+
+Product feed upload execution polling calls the Meta `/{product_feed_id}/uploads` edge, stores each returned upload in `meta_product_feed_uploads`, and maps returned status/counters into a local audit row. It is controlled by:
+
+* `app.meta.feed-upload-polling.enabled`
+* `app.meta.feed-upload-polling.delay-ms`
+* `app.meta.feed-upload-polling.batch-size`
+* `app.meta.feed-upload-polling.stale-after`
+
+Current scope is catalog setup MVP plus lifecycle: create/update/delete/manual sync/scheduled sync for root catalogs, product sets, product feeds and single catalog products, local feed-upload execution polling/audit, and bulk catalog product mutation audit. Commerce product source ownership remains outside this service.
+
+=== Custom Audiences And Lookalike Audiences
+
+Create Custom Audience:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/audiences/custom
+Content-Type: application/json
+
+{
+  "name": "Recent buyers",
+  "description": "Customers from last 180 days",
+  "retentionDays": 180,
+  "customerFileSource": "USER_PROVIDED_ONLY"
+}
+----
+
+Upload users:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/audiences/{audienceId}/users
+Content-Type: application/json
+
+{
+  "schema": ["EMAIL"],
+  "data": [["buyer@example.com"]]
+}
+----
+
+Rows are validated against the declared schema width and normalized by common Meta schema field type before being sent to Meta. Schema field names are trimmed and upper-cased in the outgoing payload, and unsupported schema field names are rejected locally before the Graph API call. For example, `EMAIL` is lower-cased, `PHONE` is reduced to digits, and both are SHA-256 hashed. Already SHA-256 hashed values for `EMAIL_SHA256`, `PHONE_SHA256` and `EXTERN_ID_SHA256` are preserved after trimming/lower-casing instead of being normalized as raw emails, phone numbers or external ids.
+
+Create Lookalike Audience:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/audiences/lookalike
+Content-Type: application/json
+
+{
+  "name": "DE 3% LLA",
+  "originAudienceId": "123456789",
+  "country": "DE",
+  "ratio": 0.03
+}
+----
+
+Create Lookalike Audiences for multiple countries:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/audiences/lookalike/batch
+Content-Type: application/json
+
+{
+  "namePrefix": "Expansion LLA",
+  "originAudienceId": "123456789",
+  "countries": ["DE", "CZ", "SK"],
+  "ratio": 0.03
+}
+----
+
+The batch endpoint trims, upper-cases and deduplicates country codes, validates each one as ISO 3166-1 alpha-2 and creates one local/Meta Lookalike audience per country using `namePrefix + " " + country`.
+
+List local audience audit records:
+
+[source,http]
+----
+GET /api/meta/accounts/{accountId}/audiences
+----
+
+Update stored audience metadata:
+
+[source,http]
+----
+PATCH /api/meta/accounts/{accountId}/audiences/{audienceId}
+----
+
+[source,json]
+----
+{
+  "name": "Recent buyers updated",
+  "description": "Updated audience description",
+  "retentionDays": 120
+}
+----
+
+Sync stored audience lifecycle/status from Meta:
+
+[source,http]
+----
+POST /api/meta/accounts/{accountId}/audiences/{audienceId}/sync
+----
+
+The sync call reads `id,name,subtype,operation_status,delivery_status,approximate_count` from Graph API and stores operation status, delivery status, approximate count and `lastSyncedAt` in `meta_audiences`.
+
+`MetaAudienceSyncScheduler` also refreshes due local audience records automatically. It selects records with a Meta audience id, status `SENT` or `FAILED`, and `lastSyncedAt` older than `app.meta.audience-sync.stale-after`.
+
+Scheduled audience sync is controlled by:
+
+* `app.meta.audience-sync.enabled`
+* `app.meta.audience-sync.delay-ms`
+* `app.meta.audience-sync.batch-size`
+* `app.meta.audience-sync.stale-after`
+
+Delete stored audience:
+
+[source,http]
+----
+DELETE /api/meta/accounts/{accountId}/audiences/{audienceId}
+----
+
+Current scope is customer-file Custom Audience create/update/delete/manual status sync/scheduled status sync, upload users, single and batch Lookalike create and local audit. Stored Lookalike audiences can use the generic update, delete and sync endpoints. Lookalike countries must be ISO 3166-1 alpha-2 codes and ratios must be greater than `0` and no more than `0.20`.
+
+=== Automation
+
+[source,http]
+----
+GET /api/automation/capabilities
+----
+
+Lists available and planned automation modules. Requires one of `META_ADS_ADMIN`, `META_ADS_BUYER`, `META_ADS_VIEWER` or `META_ADS_SYSTEM`.
+
+[source,http]
+----
+POST /api/automation/rules/evaluate
+Content-Type: application/json
+----
+
+Evaluates a performance snapshot against rule thresholds and returns recommendations such as:
+
+* `KEEP`
+* `CUT_BUDGET`
+* `PAUSE_AD_SET`
+* `SCALE_WINNER`
+* `ROTATE_CREATIVE`
+* `STOP_LOSS`
+
+`snapshot.current` is required. `thresholds` may be omitted or partially provided; missing threshold values use the service defaults. Requires one of `META_ADS_ADMIN`, `META_ADS_BUYER`, `META_ADS_VIEWER` or `META_ADS_SYSTEM`.
+
+== Transactional Outbox Flow
+
+The campaign launch flow is intentionally asynchronous.
+
+[mermaid]
+....
+sequenceDiagram
+    participant Client
+    participant API
+    participant DB
+    participant Router as OutboxRouter
+    participant Rabbit as RabbitMQ
+    participant Listener as CampaignLaunchRequestedListener
+    participant Saga as CampaignLaunchSagaHandler
+    participant Meta as Meta Marketing API
+
+    Client->>Rabbit: publish meta.ads.command with ownerUserId + metaAccountId + idempotencyKey
+    Rabbit->>Listener: deliver command payload
+    Listener->>DB: start idempotency execution
+    Listener->>Meta: execute account-scoped Meta operation
+    Listener->>DB: finish idempotency execution
+....
+
+This means producers can retry the same business operation safely by reusing the same `idempotencyKey`. The database command execution table prevents duplicate side effects.
+
+== Saga Behavior
+
+Current queue-side saga/worker behavior is command-oriented and account-scoped.
+
+Steps:
+
+1. `REQUEST_ACCEPTED`
+2. `CREATING_META_CAMPAIGN`
+3. `COMPLETED` or `FAILED`
+
+Business failures such as disabled writes or missing account configuration mark the command execution as `FAILED`.
+
+Publishing failures are retried by the outbox router, and outbox publishing waits for RabbitMQ publisher confirms when `app.rabbitmq.publisher-confirm-timeout` is positive. Handler failures use Spring AMQP bounded listener retry; exhausted messages are rejected without requeue and routed by RabbitMQ to the per-consumer DLQ.
+
+== Testing
+
+Run all tests:
+
+[source,bash]
+----
+./gradlew test
+----
+
+Current important test areas:
+
+* Command Center module coverage against the requested module list
+* Meta documentation contracts for campaign presets, statuses and management command behavior
+* automation rule engine, including scaling blocked by refunds, chargebacks, support burden, delivery issues and cash-cycle risk
+* marketing metrics: CPA, AOV, ROAS, MER, CVR, gross margin, contribution margin and refund-adjusted ROAS
+* transactional request + saga + outbox persistence
+* outbox router dispatch
+* RabbitMQ command idempotency and duplicate handling
+* RabbitMQ command timeout recovery
+* Testcontainers PostgreSQL/RabbitMQ migration smoke tests for webhooks, CAPI sent-event idempotency, Custom Audiences, Lookalike Audiences and audience user uploads
+* Meta campaign cache upsert behavior
+* token encryption/decryption
+* account response DTO token-safety
+* alert/recommendation state transitions and action execution audit
+
+Known test gaps:
+
+* Testcontainers coverage currently focuses on PostgreSQL/RabbitMQ migrations and growth-table persistence; MinIO, HTTP controller and RabbitMQ failure-path suites are still missing
+* no broad mocked Meta API integration suite for account-scoped upload/creative/full launch yet
+* no controller security tests for every new role-gated account-scoped endpoint yet
+* no live Meta sandbox smoke suite in CI; live calls should stay manual/sandbox-only
+
+== Operational Notes
+
+* Use sandbox ad accounts for write testing.
+* Keep `app.meta.write-enabled=false` outside test/sandbox.
+* For account-scoped full launch, inspect `meta_full_launch_requests.current_step`, `error_message`, `meta_*_ids_json`, `compensation_status` and `compensation_message` after the HTTP response.
+* Upload creative files to MinIO bucket `meta-creatives` before calling upload-from-storage endpoints.
+* Reuse RabbitMQ command `idempotencyKey` only for retries of the same business operation; use a new key for a new effect.
+* Do not trust Meta ROAS alone for business decisions. Use CPA, AOV, gross margin, contribution margin, refund rate, chargeback rate, support burden, MER and cash conversion cycle.
+
+== Meta Ads Extension Selection Backlog
+
+The selected implementation scope from the Meta Ads capability list is:
+
+* `1` Audience Manager - backend and BFF endpoints exist for Custom Audiences, user uploads and Lookalike batches; the frontend has an Audience tab that lists audiences and can create/upload/sync through BFF.
+* `2` Insights / Reporting - campaign/ad set/ad/insight read models and scheduled sync exist; BFF exposes command-center and dashboard read APIs with pagination and filters.
+* `3` Campaign Editing / Management - account-scoped campaign/ad set/ad update endpoints exist; the frontend campaign list supports campaign edit actions.
+* `4` Creative Library - local creative library exists in the frontend and Meta creative creation supports image, video, carousel, collection and DPA catalog formats.
+* `6` DPA / Catalog Ads - backend and BFF catalog/product-set/feed/product APIs exist; the frontend now has a Catalogs DPA tab for catalog and product-set creation/sync.
+* `9` Rate Limit / Quota Manager - backend Meta calls are guarded by per-account `MetaApiRateLimiter`; throttled operations fail account-locally with `META_RATE_LIMITED`.
+
+Items intentionally not expanded in this pass and kept as backlog:
+
+* `5` Advanced creative variants beyond the existing placement customization and collection/DPA MVP: richer Advantage+ creative toggles, automated creative split tests and Meta preview rendering are still future work.
+* `7` Pixel / Conversions API diagnostics: CAPI send/audit/dedup exists, but Events Manager-style diagnostics, event match quality trend views and frontend diagnostic panels remain backlog.
+* `8` Rules Engine deepening: recommend-and-approve automation exists, but richer versioned policy authoring UI, rollback UX and AI explanation views remain backlog.
+* `10` Webhooks UX and operational dashboards: webhook receive/processing exists, but frontend subscription management, dead-letter visibility and replay tooling remain backlog.

@@ -1,0 +1,108 @@
+= BFF Plan for Meta Ads Frontend
+:toc:
+
+== Purpose
+
+The Meta Ads Exchange service should remain a backend integration microservice. A BFF should own frontend-facing composition, UI-specific payloads, caching policy and user experience concerns.
+
+== Recommended Screens
+
+=== Account Selector
+
+Data:
+
+* `GET /api/meta/accounts`
+* `POST /api/meta/accounts/{id}/health-check` for manual validation
+
+UI:
+
+* account list
+* token/account status
+* currency/timezone/pixel
+* warning when token status is not `VALID`
+
+=== Campaign Dashboard
+
+Data:
+
+* `GET /api/meta/accounts/{accountId}/campaigns`
+* `GET /api/meta/accounts/{accountId}/campaign-insights?datePreset=last_30d`
+
+UI:
+
+* campaign table
+* status/effective status
+* budget columns
+* spend, CTR, CPA, ROAS from insights
+* row actions: pause, activate, rename
+
+=== Campaign Detail
+
+Data:
+
+* `GET /api/meta/accounts/{accountId}/campaigns/{campaignId}`
+* `GET /api/meta/accounts/{accountId}/campaigns/{campaignId}/adsets`
+* `GET /api/meta/accounts/{accountId}/campaigns/{campaignId}/ads`
+
+UI:
+
+* campaign header
+* ad set table with daily/lifetime budget
+* ad table with creative id
+* actions: change campaign status, change ad set budget, pause ad
+
+=== Launch Wizard
+
+Data:
+
+* `GET /api/meta/accounts/{accountId}/targeting/search?type=adinterest&q=...`
+* `POST /api/meta/accounts/{accountId}/assets/images/upload-from-storage`
+* `POST /api/meta/accounts/{accountId}/assets/videos/upload-from-storage`
+* `POST /api/meta/accounts/{accountId}/launch/full`
+
+UI steps:
+
+1. Choose account, product id and brand id.
+2. Choose campaign type: `TEST`, `SCALING`, `RETARGETING`, `DPA`.
+3. Build ad sets: budget, targeting JSON, promoted object.
+4. Select uploaded assets and creative copy.
+5. Review payload and submit full launch.
+6. Show request status and step error context.
+
+== BFF Responsibilities
+
+* Pass Keycloak JWT to this microservice.
+* Keep product and brand details in product/catalog services; pass only `productId` and `brandId` here.
+* Compose metrics from this service plus commerce/order/refund services.
+* Add UI-specific cache and pagination.
+* Convert domain errors into operator-friendly messages.
+* Never expose Meta access tokens to browser clients.
+
+== Refresh Strategy
+
+* Use explicit refresh buttons for expensive Meta reads.
+* Poll campaign detail after write actions until status changes are reflected.
+* Prefer cached read models for dashboards once per-account sync is introduced.
+
+== Minimal BFF Endpoints
+
+[source,http]
+----
+GET  /bff/meta/accounts
+GET  /bff/meta/accounts/{accountId}/dashboard?datePreset=last_30d
+GET  /bff/meta/accounts/{accountId}/campaigns/{campaignId}
+POST /bff/meta/accounts/{accountId}/campaigns/{campaignId}/pause
+POST /bff/meta/accounts/{accountId}/campaigns/{campaignId}/activate
+POST /bff/meta/accounts/{accountId}/adsets/{adSetId}/budget
+POST /bff/meta/accounts/{accountId}/ads/{adId}/pause
+POST /bff/meta/accounts/{accountId}/launch/full
+----
+
+The BFF should expose the launch payload `publish` flag from `meta-ads-exchange`: `false` creates Meta objects as `PAUSED` for Ads Manager review, while `true` activates ads, ad sets and campaign after successful creation.
+
+== Open Work
+
+* Decide whether the BFF reads live Meta API through this service or local read models first.
+* Add per-account scheduled sync if dashboards should avoid live Meta reads.
+* Add pagination/filter parameters for large ad accounts.
+* Add audit log for operator write actions.

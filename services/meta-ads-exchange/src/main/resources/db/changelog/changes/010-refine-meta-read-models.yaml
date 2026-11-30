@@ -1,0 +1,74 @@
+databaseChangeLog:
+  - changeSet:
+      id: 012-refine-meta-ad-set-budget-types-postgresql
+      author: codex
+      dbms: postgresql
+      changes:
+        - sql:
+            sql: ALTER TABLE meta_ad_sets ALTER COLUMN daily_budget TYPE bigint USING NULLIF(daily_budget, '')::bigint
+        - sql:
+            sql: ALTER TABLE meta_ad_sets ALTER COLUMN lifetime_budget TYPE bigint USING NULLIF(lifetime_budget, '')::bigint
+
+  - changeSet:
+      id: 013-refine-meta-ad-set-budget-types-h2
+      author: codex
+      dbms: h2
+      changes:
+        - modifyDataType:
+            tableName: meta_ad_sets
+            columnName: daily_budget
+            newDataType: bigint
+        - modifyDataType:
+            tableName: meta_ad_sets
+            columnName: lifetime_budget
+            newDataType: bigint
+
+  - changeSet:
+      id: 014-refine-meta-campaign-metric-date-types-postgresql
+      author: codex
+      dbms: postgresql
+      changes:
+        - sql:
+            sql: ALTER TABLE meta_campaign_metrics ALTER COLUMN date_start TYPE date USING date_start::date
+        - sql:
+            sql: ALTER TABLE meta_campaign_metrics ALTER COLUMN date_stop TYPE date USING date_stop::date
+
+  - changeSet:
+      id: 015-refine-meta-campaign-metric-date-types-h2
+      author: codex
+      dbms: h2
+      changes:
+        - modifyDataType:
+            tableName: meta_campaign_metrics
+            columnName: date_start
+            newDataType: date
+        - modifyDataType:
+            tableName: meta_campaign_metrics
+            columnName: date_stop
+            newDataType: date
+
+  - changeSet:
+      id: 016-add-expanded-meta-campaign-metrics
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_campaign_metrics
+            columns:
+              - column:
+                  name: reach
+                  type: bigint
+              - column:
+                  name: frequency
+                  type: decimal(19,6)
+              - column:
+                  name: purchases
+                  type: decimal(19,6)
+              - column:
+                  name: purchase_value
+                  type: decimal(19,6)
+              - column:
+                  name: purchase_roas
+                  type: decimal(19,6)
+              - column:
+                  name: website_purchase_roas
+                  type: decimal(19,6)

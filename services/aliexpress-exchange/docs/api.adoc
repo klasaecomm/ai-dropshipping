@@ -1,0 +1,549 @@
+= AliExpress Exchange API
+:toc:
+:toclevels: 3
+:sectnums:
+
+== Purpose
+
+`aliexpress-exchange` owns the AliExpress integration boundary. It maps local shop products to AliExpress product/SKU identifiers, places dropshipping orders, reads order status and retrieves shipment tracking.
+
+AliExpress does not provide a safe isolated sandbox for order creation. This service therefore provides a local Spring `sandbox` profile with an in-memory AliExpress adapter.
+
+== Profiles
+
+[cols="1,2,2",options="header"]
+|===
+| Profile | Database | AliExpress adapter
+
+| `prod`
+| PostgreSQL from `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`
+| Official AliExpress Java SDK adapter using `ALIEXPRESS_*` environment variables
+
+| `sandbox`
+| H2 in PostgreSQL compatibility mode
+| Local in-memory adapter, no external AliExpress calls
+
+| `test`
+| H2 in PostgreSQL compatibility mode
+| Used by tests
+|===
+
+Run sandbox locally:
+
+[source,bash]
+----
+SPRING_PROFILES_ACTIVE=sandbox ./gradlew bootRun
+----
+
+== Public API
+
+Base path:
+
+[source]
+----
+/api/aliexpress
+----
+
+All endpoints except `/api/aliexpress/oauth/authorize`, `/api/aliexpress/oauth/callback`, `/actuator/health/**` and `/actuator/prometheus` require the internal service bearer token:
+
+[source]
+----
+Authorization: Bearer <ALIEXPRESS_EXCHANGE_SERVICE_TOKEN>
+----
+
+The token is configured with `ALIEXPRESS_EXCHANGE_SERVICE_TOKEN`. Use the same value in `bff-ai-marketing` so the BFF can call this service.
+
+=== OAuth Authorize Redirect
+
+Use this endpoint to start AliExpress OAuth without hand-building the Open Platform URL:
+
+[source]
+----
+https://<public-host>/api/aliexpress/oauth/authorize
+----
+
+It redirects to AliExpress OpenService OAuth:
+
+[source]
+----
+https://api-sg.aliexpress.com/oauth/authorize?response_type=code&force_auth=true&redirect_uri=...&client_id=<ALIEXPRESS_APP_KEY>&state=...
+----
+
+`state` is optional and defaults to `ai-dropshipping`.
+
+`GET /api/aliexpress/oauth/authorize?state=ai-dropshipping`
+
+=== OAuth Callback
+
+Use this URL as the AliExpress Open Platform callback when the service is exposed publicly:
+
+[source]
+----
+https://<public-host>/api/aliexpress/oauth/callback
+----
+
+AliExpress redirects here with an authorization `code`. The endpoint is intentionally public, exchanges the `code` through `/auth/token/create`, stores the returned access/refresh token in PostgreSQL and never returns the tokens. The `state` must be one issued by `/oauth/authorize`. The `code` expires quickly, so open the authorization URL and finish the callback flow in one session.
+
+The service refreshes the AliExpress access token automatically through `/auth/token/refresh` when the stored token expires within 30 minutes. The latest refresh token is saved in PostgreSQL. If the service is restarted with an empty token table, it can seed the initial token from `ALIEXPRESS_ACCESS_TOKEN`, `ALIEXPRESS_REFRESH_TOKEN`, `ALIEXPRESS_ACCESS_TOKEN_EXPIRES_IN` and `ALIEXPRESS_REFRESH_TOKEN_EXPIRES_IN`.
+
+`GET /api/aliexpress/oauth/callback?code=...&state=...`
+
+.Response
+[source,json]
+----
+{
+  "status": "ACCOUNT_CONNECTED",
+  "message": "Konto AliExpress połączone. Możesz wrócić do panelu."
+}
+----
+
+=== Product Variants
+
+Returns AliExpress SKU variants for one auction/product id. Use `skuId` as `aliExpressSkuId` when saving a source; during order placement the adapter resolves that value to `skuAttr`, because `aliexpress.trade.buy.placeorder` requires `sku_attr`.
+
+`GET /api/aliexpress/products/{aliExpressProductId}/variants`
+
+.Response
+[source,json]
+----
+{
+  "aliExpressProductId": "1005000000000001",
+  "variants": [
+    {
+      "skuId": "12000000000000001",
+      "skuAttr": "14:200002130",
+      "label": "Black 1Pcs",
+      "stock": 3,
+      "saleable": true,
+      "imageUrl": "https://ae-pic-a1.aliexpress-media.com/kf/S0000000000000000000000000000demoL.jpg"
+    }
+  ]
+}
+----
+
+=== Create Product Mapping
+
+Maps a local product id to AliExpress product and SKU identifiers. This compatibility endpoint creates or replaces the primary AliExpress source for a local product.
+
+`POST /api/aliexpress/product-mappings`
+
+.Request
+[source,json]
+----
+{
+  "localProductId": "shop-product-1",
+  "aliExpressProductId": "100500123",
+  "aliExpressSkuId": "200300456"
+}
+----
+
+.Response
+[source,json]
+----
+{
+  "localProductId": "shop-product-1",
+  "aliExpressProductId": "100500123",
+  "aliExpressSkuId": "200300456"
+}
+----
+
+=== Product Sourcing Strategy
+
+Stores the AliExpress sourcing strategy for a local product. A strategy contains exactly one `PRIMARY` source and zero or more `BACKUP` sources. Backups are ordered by `priority`.
+
+`PUT /api/aliexpress/product-sourcing/{localProductId}`
+
+.Request
+[source,json]
+----
+{
+  "sources": [
+    {
+      "type": "PRIMARY",
+      "priority": 1,
+      "aliExpressProductId": "100500123",
+      "aliExpressSkuId": "200300456",
+      "logisticsServiceName": "AliExpress Standard Shipping",
+      "enabled": true,
+      "notes": "Default supplier"
+    },
+    {
+      "type": "BACKUP",
+      "priority": 2,
+      "aliExpressProductId": "100500999",
+      "aliExpressSkuId": "200300999",
+      "enabled": true,
+      "notes": "Fallback supplier"
+    }
+  ]
+}
+----
+
+Additional sourcing endpoints:
+
+* `GET /api/aliexpress/product-sourcing`
+* `GET /api/aliexpress/product-sourcing/{localProductId}`
+* `POST /api/aliexpress/product-sources/validate`
+* `POST /api/aliexpress/product-sourcing/{localProductId}/sources`
+* `PATCH /api/aliexpress/product-sourcing/{localProductId}/sources/{sourceId}`
+* `DELETE /api/aliexpress/product-sourcing/{localProductId}/sources/{sourceId}`
+* `POST /api/aliexpress/product-sourcing/{localProductId}/sources/reorder`
+* `POST /api/aliexpress/product-sourcing/{localProductId}/sources/{sourceId}/shipping-options`
+* `GET /api/aliexpress/product-sourcing/{localProductId}/sources/{sourceId}/shipping-options?countryIsoCode=PL&quantity=1`
+
+`POST /api/aliexpress/product-sources/validate` pings AliExpress product details before BFF stores a source. Invalid product/SKU returns `422 INVALID_ALIEXPRESS_SOURCE` with `field` set to `aliExpressProductId` or `aliExpressSkuId`.
+
+Order placement resolves AliExpress product/SKU from `localProductId`. By default a line uses `ALLOW_BACKUP`: primary is selected first, and the first enabled backup is selected when primary is disabled. The production adapter stores the AliExpress SKU id from product lookup, then resolves it to the `sku_attr` value required by AliExpress order creation.
+
+By default the adapter calls `aliexpress.trade.buy.placeorder`, which creates an AliExpress order and leaves payment to AliExpress checkout. When `ALIEXPRESS_TRY_TO_PAY_ENABLED=true`, the adapter instead calls `aliexpress.ds.order.create` and sends `ds_extend_request.payment.try_to_pay=true` with `pay_currency` from `ALIEXPRESS_PAY_CURRENCY`. AliExpress may still reject this flow if the app/account is not authorized for DS auto-payment.
+
+For support/debugging the service logs a sanitized diagnostic summary before order creation. It includes `externalOrderId`, AliExpress API method, `tryToPayEnabled`, `payCurrency`, destination country, address-tree resolution status and product item identifiers (`productId`, `skuAttr`, quantity, logistics service). It intentionally does not log customer name, email, phone number, street address or tokens.
+
+Example request text for AliExpress support:
+
+[source,text]
+----
+We are integrating AliExpress Dropshipping API for ecommerce fulfillment.
+
+AppKey: <your AliExpress app key>
+App category: Drop Shipping
+Callback URL: the HTTPS address of `/api/aliexpress/oauth/callback` registered in the AliExpress app console
+API used: aliexpress.ds.order.create
+Requested capability: automatic payment / try_to_pay
+
+Current behavior:
+- Order creation works through aliexpress.ds.order.create.
+- Request includes ds_extend_request.payment.try_to_pay=true and pay_currency=USD.
+- AliExpress creates the order, but payment is not completed automatically and the order remains pending/manual payment.
+
+Business need:
+Customer orders in our ecommerce app are mapped to AliExpress product/SKU sources and fulfilled through the Dropshipping API. We need API-created orders to be paid automatically with the payment method configured on the AliExpress buyer/dropshipper account.
+
+Please enable or whitelist automatic payment / try_to_pay for this app/account, or tell us what additional review/materials are required.
+
+Example diagnostic data from our logs:
+- externalOrderId: <external order id>
+- AliExpress order id: <created order id>
+- requestId: <AliExpress request id from logs>
+- method: aliexpress.ds.order.create
+- tryToPayEnabled: true
+- payCurrency: USD
+----
+
+=== Shipping Options
+
+Refreshes and stores AliExpress delivery methods for one local product source. In production the adapter calls `aliexpress.logistics.buyer.freight.calculate` with `country_code`, `product_id`, `product_num` and `send_goods_country_code=CN`. The result is stored in `product_aliexpress_shipping_options` by source, country and quantity.
+
+If the source does not have `logisticsServiceName` yet, the first successful returned service is saved as the default method for future order placement.
+
+`POST /api/aliexpress/product-sourcing/{localProductId}/sources/{sourceId}/shipping-options`
+
+.Request
+[source,json]
+----
+{
+  "countryIsoCode": "PL",
+  "quantity": 1
+}
+----
+
+.Response
+[source,json]
+----
+{
+  "sourceId": 8,
+  "localProductId": "shop-product-1",
+  "aliExpressProductId": "100500123",
+  "aliExpressSkuId": "200300456",
+  "countryIsoCode": "PL",
+  "quantity": 1,
+  "refreshedAt": "2026-07-01T10:00:00Z",
+  "options": [
+    {
+      "serviceName": "CAINIAO_STANDARD",
+      "estimatedDeliveryTime": "8-14day",
+      "freightAmount": 2.49,
+      "freightCurrency": "USD",
+      "errorCode": "0",
+      "errorDescription": null
+    }
+  ]
+}
+----
+
+`GET /api/aliexpress/product-sourcing/{localProductId}/sources/{sourceId}/shipping-options?countryIsoCode=PL&quantity=1`
+
+Returns the latest stored snapshot. If no snapshot exists yet, it refreshes from AliExpress first.
+
+=== Place Order
+
+Creates an AliExpress dropshipping order using local product ids. Every order line must have a product mapping. `externalOrderId` is mandatory and becomes the technical `out_order_id` sent to AliExpress.
+
+Before the supplier request, the service persists `externalOrderId`, a request fingerprint and status `SUBMITTING` in `aliexpress_order_commands`. A successful command is replayed without a second supplier call. A timeout or infrastructure exception moves it to `UNKNOWN`; automatic retries then return `409 ALIEXPRESS_ORDER_RECONCILIATION_REQUIRED`. Only an explicit supplier rejection moves it to `KNOWN_REJECTED`, which can be rearmed after the operator corrects the request. Responses proving rejection include `submissionState=KNOWN_REJECTED`.
+
+[cols="1,2,2",options="header"]
+|===
+| Command status | Supplier-call rule | Allowed transition
+
+| `SUBMITTING`
+| Another request with the same `externalOrderId` is rejected
+| `SUCCEEDED`, `KNOWN_REJECTED`, or `UNKNOWN` by the submission owner only
+
+| `SUCCEEDED`
+| Never call AliExpress again; replay the stored order for an identical fingerprint
+| Terminal. A changed fingerprint returns `409`
+
+| `KNOWN_REJECTED`
+| A corrected request may be submitted because AliExpress explicitly proved no order was accepted
+| Rearm to `SUBMITTING`, increment `attempt_count`, then persist the new outcome
+
+| `UNKNOWN`
+| Never retry automatically because the supplier may already have created the order
+| Reconcile using `externalOrderId` / AliExpress `out_order_id`; automatic transition is forbidden
+|===
+
+The request fingerprint covers the effective order content. A stale worker or a second
+request cannot complete a reservation owned by another fingerprint. Reusing an address,
+customer, or product is not itself deduplication; only the stable `externalOrderId` carried
+from the paid store order identifies the purchase.
+The transition to `UNKNOWN` is fail-closed: it covers timeouts, connection failures and any exception that does not prove supplier rejection. A late or lost AliExpress response may already represent a real purchase, so changing `externalOrderId` to force a retry can create a duplicate and is forbidden operationally.
+
+`POST /api/aliexpress/orders`
+
+.Request
+[source,json]
+----
+{
+  "shippingAddress": {
+    "fullName": "Jan Kowalski",
+    "phoneNumber": "+48123123123",
+    "email": "jan@example.com",
+    "countryIsoCode": "PL",
+    "province": "Mazowieckie",
+    "city": "Warszawa",
+    "addressLine1": "Prosta 1",
+    "addressLine2": "",
+    "zipCode": "00-001"
+  },
+  "lines": [
+    {
+      "localProductId": "shop-product-1",
+      "quantity": 2,
+      "sourcePreference": "ALLOW_BACKUP"
+    }
+  ],
+  "logisticsServiceName": "AliExpress Standard Shipping"
+}
+----
+
+.Response
+[source,json]
+----
+{
+  "aliExpressOrderId": "SANDBOX-AE-1001"
+}
+----
+
+=== Get Order Status
+
+`GET /api/aliexpress/orders/{aliExpressOrderId}/status`
+
+.Response
+[source,json]
+----
+{
+  "aliExpressOrderId": "SANDBOX-AE-1001",
+  "status": "WAIT_SELLER_SEND_GOODS",
+  "rawResponse": "{...}"
+}
+----
+
+=== Get Tracking
+
+`GET /api/aliexpress/orders/{aliExpressOrderId}/tracking`
+
+.Response
+[source,json]
+----
+{
+  "aliExpressOrderId": "SANDBOX-AE-1001",
+  "trackingNumber": "LP-SANDBOX1001",
+  "statusDescription": "ACCEPTED_BY_CARRIER",
+  "rawResponse": "{...}"
+}
+----
+
+== Validation
+
+The API uses Jakarta Validation on request bodies and path variables.
+
+[cols="1,2",options="header"]
+|===
+| Field | Rules
+
+| `localProductId`
+| required, max 128 chars
+
+| `aliExpressProductId`, `aliExpressSkuId`
+| required, digits only
+
+| `shippingAddress`
+| required
+
+| `shippingAddress.email`
+| optional, valid email, max 254 chars
+
+| `shippingAddress.countryIsoCode`
+| required, two uppercase letters
+
+| `shippingAddress.phoneNumber`
+| required, basic phone pattern
+
+| `lines`
+| required, max 50 items
+
+| `lines[].quantity`
+| positive
+
+| `lines[].sourcePreference`
+| optional, one of `PRIMARY_ONLY`, `ALLOW_BACKUP`, `FORCE_SOURCE`; defaults to `ALLOW_BACKUP`
+
+| `lines[].sourceId`
+| required only when `sourcePreference` is `FORCE_SOURCE`
+|===
+
+.Validation error
+[source,json]
+----
+{
+  "status": "INVALID_REQUEST",
+  "message": "Request validation failed",
+  "fields": [
+    {
+      "field": "placeOrder.request.shippingAddress.email",
+      "message": "must be a well-formed email address"
+    }
+  ]
+}
+----
+
+== Upstream AliExpress Methods
+
+The production adapter currently uses:
+
+* `aliexpress.trade.buy.placeorder`
+* `aliexpress.ds.order.create` when `ALIEXPRESS_TRY_TO_PAY_ENABLED=true`
+* `aliexpress.trade.ds.order.get`
+* `aliexpress.logistics.ds.trackinginfo.query`
+* `aliexpress.logistics.buyer.freight.calculate`
+* `aliexpress.ds.address.get`
+
+The sandbox adapter returns AliExpress-like JSON shapes for those flows but never calls AliExpress.
+
+== Address Dictionary
+
+Use the address dictionary endpoints before placing real orders. AliExpress validates delivery addresses against its own location tree, so the UI should let the user choose province and city from these responses. Internally the adapter reads the tree from `aliexpress.ds.address.get`, which belongs to the dropshipping API surface.
+
+=== Provinces
+
+`GET /api/aliexpress/addresses/provinces?countryIsoCode=PL`
+
+[source,json]
+----
+{
+  "countryIsoCode": "PL",
+  "provinceId": null,
+  "nodes": [
+    {
+      "id": "222",
+      "name": "Pomorskie"
+    }
+  ]
+}
+----
+
+=== Cities
+
+`GET /api/aliexpress/addresses/cities?countryIsoCode=PL&provinceId=222`
+
+[source,json]
+----
+{
+  "countryIsoCode": "PL",
+  "provinceId": "222",
+  "nodes": [
+    {
+      "id": "333",
+      "name": "Gdansk"
+    }
+  ]
+}
+----
+
+If the order address cannot be resolved to an AliExpress location tree node, `POST /api/aliexpress/orders` returns `422`:
+
+[source,json]
+----
+{
+  "status": "ALIEXPRESS_ADDRESS_NOT_FOUND",
+  "message": "AliExpress delivery address was not found in the address dictionary; choose province and city from AliExpress suggestions"
+}
+----
+
+== AliExpress Java SDK
+
+The production transport uses the AliExpress Open Platform Java SDK, expected at:
+
+[source]
+----
+libs/aliexpress-gop-sdk.jar
+----
+
+The jar is not part of this repository: download the Java SDK for your app from the AliExpress Open Platform console and save it under that name (see `libs/README.md`). The build does not compile without it.
+
+The SDK signs and sends API requests through `IopClientImpl`. The service still owns the domain model, validation, sandbox adapter and BFF contract.
+
+== AliExpress Rate Limit
+
+Production SDK calls are protected by a local Bucket4j token bucket around `AliExpressGateway`.
+
+Default values are intentionally conservative because AliExpress does not publish one universal hard limit for all apps and methods:
+
+[cols="1,1,2",options="header"]
+|===
+| Environment variable | Default | Meaning
+
+| `ALIEXPRESS_RATE_LIMIT_ENABLED`
+| `true`
+| Enables local throttling for real AliExpress SDK calls
+
+| `ALIEXPRESS_RATE_LIMIT_CAPACITY`
+| `2`
+| Maximum burst size
+
+| `ALIEXPRESS_RATE_LIMIT_REFILL_TOKENS`
+| `2`
+| Tokens added every refill period
+
+| `ALIEXPRESS_RATE_LIMIT_REFILL_PERIOD`
+| `PT1S`
+| Refill period as ISO-8601 duration
+
+| `ALIEXPRESS_TRY_TO_PAY_ENABLED`
+| `false`
+| Uses `aliexpress.ds.order.create` with `payment.try_to_pay=true` instead of the default checkout-only order creation. Enable only for explicit payment tests.
+
+| `ALIEXPRESS_PAY_CURRENCY`
+| `USD`
+| Currency sent in `ds_extend_request.payment.pay_currency` when try-to-pay is enabled
+|===
+
+When the bucket is empty, the API returns:
+
+[source,json]
+----
+{
+  "status": "ALIEXPRESS_RATE_LIMITED",
+  "message": "AliExpress API rate limit exceeded"
+}
+----

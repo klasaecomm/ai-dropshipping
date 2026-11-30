@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: 039-add-meta-ad-preview-cache-fields
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_ads
+            columns:
+              - column:
+                  name: creative_thumbnail_url
+                  type: varchar(2000)
+              - column:
+                  name: creative_image_url
+                  type: varchar(2000)
+              - column:
+                  name: effective_object_story_id
+                  type: varchar(255)
+              - column:
+                  name: object_story_id
+                  type: varchar(255)
+              - column:
+                  name: link_url
+                  type: varchar(2000)
+              - column:
+                  name: object_url
+                  type: varchar(2000)
+              - column:
+                  name: preview_shareable_link
+                  type: varchar(2000)
+

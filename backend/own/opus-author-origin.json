@@ -1,0 +1,593 @@
+{
+ "origin": "Calibration material of an accepted reference series and of a later accepted author trial: editorial decisions, identity and scene examples, review notes and correction prompts. COMMON and the ten ART instructions live in session-origin.json. Examples are calibration and source material, never output to copy.",
+ "final_checks": "\n\nFinal checks: exact copy and original logo; same selected SKU in every occurrence; plausible hands, use and physical contact; and the distinctive layout above, not the default headline/photo/footer template. Return only the complete finished image.\n",
+ "native_photo_header": "Create one complete photographic Polish social-ad creative. ALL pixels, including any requested caption, must be generated inside your returned image. Reference1 identifies the actual product SKU only, NOT a composition or product-ad template. Ignore every supplier heading, chart, instructional annotation and background from reference1. This is a fictional creative scene, not documentation of a customer's experience.\n\nVISUAL INTENT: this must look like an ordinary photo or video frame that a friend would casually put on Instagram while going about their day. An average phone's main camera, broad depth of field, ordinary imperfect available light, no portrait-mode bokeh, no studio illumination, no cinematic grade, no luxurious staged apartment, no carefully arranged magazine props, no warm-beige campaign styling. Modest household/hotel environment, believable small mess and ordinary wear; no unclean grotesque exaggeration. Some unimportant objects can be cut awkwardly by the frame and the camera can have a slight casual tilt. The composition follows the everyday activity, not a centered product hero. The product should be identifiable but NOT unnaturally oversized or visually isolated. Familiar, spontaneous and personal. No brand logo pasted on the image, no CTA, no banner, no editorial panels, no rounded product cards, no feature badges, no artificial collage, no prices or promotional copy. No recreated social-app UI, user names, profile faces, reaction counters or sponsor labels. No other written text except the exact caption if explicitly supplied below, and tiny genuine factory markings of the actual hardware.\n\nANATOMY AND USE: every hand has one naturally connected forearm and a plausible five-finger anatomy; avoid duplicated limbs or detached wrists. If a person appears, their whole head/hair, face, neck and connected shoulders must be clearly inside frame, exactly two connected arms. An intentional close crop of a hand is fine; do not place a headless torso. Keep physical scale, contact, gravity, use and reflections credible. Match the supplied SKU exactly; no invented accessories or multiple products.\n\n",
+ "editorial_history": {
+  "rules": [
+   "Nagłówek ma mieć hak w pierwszych słowach i nazywać problem klienta. Słowa dobrane dlatego, że ładnie brzmią, czytają się jak wiersz, a nie jak reklama.",
+   "Dobra grafika nie ratuje tekstu, który nie działa.",
+   "Tekst buduj wokół rozpoznawalnej sytuacji klienta i powodu do zakupu, a nie wokół kompozycji, do której pasuje.",
+   "Hasło, które nie mówi, co daje produkt, nie sprzedaje: „Pokrywka na wszystko” nie wyjaśnia, po co ją kupić, a „Najpierw miska. Potem lodówka” zostawia problem w domyśle.",
+   "Seria potrzebuje różnorodności GRAFICZNEJ: reklama dla innej grupy odbiorców może mieć zupełnie inny układ. Powtarzające się układy obniżają wartość serii nawet przy dobrej treści.",
+   "Część reklam ma przy przewijaniu wyglądać jak zwykła rolka albo zdjęcie wrzucone przez znajomą osobę.",
+   "Podpisy native mają być luźne, jak pisane przez człowieka, bez formalnej poprawności. Wymyślny skrót myślowy gubi konkretny problem; lepiej działa krótkie opowiadanie: ktoś opisuje sytuację, która go wkurza, i pokazuje, po co używa produktu.",
+   "Native story rule: concrete nuisance -> personal stakes -> actual product use; short lowercase everyday first-person story."
+  ],
+  "redaction_pairs": [
+   {
+    "product": "Brevo",
+    "rejected": [
+     "Pokrywka na wszystko.",
+     "Najpierw miska.",
+     "Potem lodówka.",
+     "Silikonowe pokrywki Brevo",
+     "Poznaj Brevo →"
+    ],
+    "accepted": {
+     "headline": "Folia znowu skleiła się, zanim przykryłeś miskę?",
+     "body": "Naciągnij pokrywkę Brevo na brzeg miski. Po myciu używasz jej ponownie.",
+     "cta": "Sprawdź pokrywki Brevo →"
+    },
+    "argument": "Cling film tangling and sticking to itself before it covers a bowl. The stretch silicone lid pulled over the rim and reused after washing is the concrete product reason to consider Brevo. No claims that food stays fresh longer, that every container is sealed airtight or that it survives a dishwasher unless the offer says so."
+   },
+   {
+    "product": "Fiori",
+    "rejected": [
+     "Więcej miejsca.",
+     "Mniej kołdry.",
+     "Worki próżniowe Fiori",
+     "Poznaj Fiori →"
+    ],
+    "accepted": {
+     "headline": "Zimowa kołdra zajmuje latem pół szafy?",
+     "body": "Zamknij ją w worku Fiori i wypompuj powietrze ręczną pompką z zestawu.",
+     "cta": "Sprawdź worki Fiori →"
+    },
+    "argument": "Bulky seasonal bedding occupying wardrobe space out of season. Sealing it in the bag and removing the air with the included hand pump is the visible product reason. No exact volume-reduction percentage and no promise that the bag stays flat for months."
+   },
+   {
+    "product": "Kampo",
+    "rejected": [
+     "Kabel na miejscu.",
+     "Porządek przy biurku.",
+     "Klipsy na kable Kampo",
+     "Poznaj Kampo →"
+    ],
+    "accepted": {
+     "headline": "Ładowarka znowu zsunęła się za biurko?",
+     "body": "Klips Kampo trzyma końcówkę kabla przy krawędzi blatu.",
+     "cta": "Zobacz klipsy Kampo →"
+    },
+    "argument": "A charging cable sliding off the desk and dropping behind it, so the person has to reach under the desk again. The adhesive clip keeps the cable end at the desk edge. Do not promise that it holds on every surface or comes off without residue."
+   },
+   {
+    "product": "Ruma",
+    "rejected": [
+     "Dywanik leży.",
+     "Ty też.",
+     "Podkładki pod dywanik Ruma",
+     "Poznaj Ruma →"
+    ],
+    "accepted": {
+     "headline": "Róg dywanika w przedpokoju znowu się podwinął?",
+     "body": "Podkładki Ruma przytrzymują rogi przy podłodze.",
+     "cta": "Sprawdź podkładki Ruma →"
+    },
+    "argument": "Rug corners curling up in a hallway and catching feet or the door. The grippers placed under the corners hold them flat to the floor. No promise to prevent falls or to work on every floor and rug type."
+   }
+  ],
+  "accepted_copy_sets": [
+   {
+    "brand": "Aerko",
+    "headline": "Rano znowu woda na parapecie?",
+    "body": "Aerko pokazuje wilgotność w pokoju, więc wiesz, kiedy otworzyć okno.",
+    "cta": "Sprawdź miernik Aerko →",
+    "source": "report §2–3, §6, §9; morning condensation on windows",
+    "motivation": "Know the room humidity and air the room when it is actually needed, instead of wiping the windowsill every morning.",
+    "research_basis": "Skraplanie na szybach i parapetach rano to najczęstszy sygnał wysokiej wilgotności w sypialni; raport łączy go z wietrzeniem na wyczucie.",
+    "how_the_words_were_made": "Objaw z raportu nazwano zwykłą poranną sytuacją: woda na parapecie. Body mówi, co daje odczyt, bez obietnicy usunięcia wilgoci."
+   },
+   {
+    "brand": "Aerko",
+    "headline": "Rano znowu woda na parapecie?",
+    "body": "Aerko pokazuje wilgotność w pokoju, więc wiesz, kiedy otworzyć okno.",
+    "cta": "Sprawdź miernik Aerko →",
+    "source": "same angle as A1: report §2–3, §6, §9",
+    "motivation": "Same argument as A1, a different visual execution with the copy locked.",
+    "research_basis": "Jak A1.",
+    "how_the_words_were_made": "Ten sam gotowy tekst przeniesiono do innego obrazu. To nie nowy angle."
+   },
+   {
+    "brand": "Aerko",
+    "headline": "Wietrzysz na wyczucie?",
+    "body": "Aerko pokazuje, ile wilgoci jest teraz w pokoju.",
+    "cta": "Sprawdź miernik Aerko →",
+    "source": "report §4, §6; existing habit of airing by feel",
+    "motivation": "Replace guessing when to open the window with a reading of the current humidity.",
+    "research_basis": "Język kategorii: „otwieram okno, jak mi się wydaje, że jest duszno, a potem i tak rano mokro”.",
+    "how_the_words_were_made": "Nazwano dotychczasowy nawyk w dwóch słowach; body podaje jedyną rzecz, którą miernik zmienia: wiesz zamiast zgadywać."
+   },
+   {
+    "brand": "Aerko",
+    "headline": "Rano suche gardło, a kaloryfer grzeje całą noc?",
+    "body": "Aerko pokaże, jak suche jest powietrze w sypialni.",
+    "cta": "Sprawdź miernik Aerko →",
+    "source": "report §3, §7; heating season, dry air in bedrooms",
+    "motivation": "Check whether the bedroom air is too dry in the heating season instead of guessing from discomfort.",
+    "research_basis": "Raport: w sezonie grzewczym wilgotność w sypialniach spada, a ludzie zauważają to dopiero po samopoczuciu rano.",
+    "how_the_words_were_made": "Połączono poranne odczucie z jego codzienną przyczyną. Body nie obiecuje poprawy zdrowia, tylko odczyt."
+   },
+   {
+    "brand": "Aerko",
+    "headline": "Ciemne kropki w rogu za szafą?",
+    "body": "Postaw tam Aerko i sprawdzaj wilgotność codziennie.",
+    "cta": "Sprawdź miernik Aerko →",
+    "source": "report §5, §8: first visible signs of damp in corners; proposed creative hypothesis",
+    "motivation": "Watch humidity in the place where the first signs of damp appeared, instead of noticing it only when the wall gets worse.",
+    "research_basis": "Raport opisuje narożniki i miejsca za meblami jako pierwsze, w których widać zawilgocenie.",
+    "how_the_words_were_made": "Twórcza hipoteza: konkretne miejsce, które ktoś już widział. Pytanie nie jest cytatem ani pomiarem częstości; body nie obiecuje usunięcia pleśni."
+   },
+   {
+    "brand": "Grano",
+    "headline": "Podlewasz co niedzielę, a liście i tak żółkną?",
+    "body": "Sprawdź Grano, czy ziemia przy korzeniach jest jeszcze mokra.",
+    "cta": "Sprawdź sondę Grano →",
+    "source": "report §3, §5A, §7, §10; fixed watering schedule",
+    "motivation": "Base watering on the moisture at the roots instead of a fixed day of the week.",
+    "research_basis": "Język kategorii: „podlewałam regularnie, co tydzień, i właśnie dlatego zgniły mi korzenie”.",
+    "how_the_words_were_made": "Zachowano związek: stały harmonogram → przelana roślina. Odpowiedzią jest sprawdzenie ziemi przy korzeniach, nie ogólna obietnica zdrowej rośliny."
+   },
+   {
+    "brand": "Grano",
+    "headline": "Na wierzchu sucho. A przy korzeniach?",
+    "body": "Sprawdź Grano, czy ziemia przy korzeniach jest jeszcze mokra.",
+    "cta": "Sprawdź sondę Grano →",
+    "source": "same angle as A1: report §5A, §7, §12; hook retained from research",
+    "motivation": "Second execution of the same overwatering-by-schedule angle, using the research hook directly.",
+    "research_basis": "Raport §12: „Na wierzchu sucho. A przy korzeniach?”",
+    "how_the_words_were_made": "Headline przeniesiono dosłownie z reportu. Wolno zachować dobry hook z researchu."
+   },
+   {
+    "brand": "Grano",
+    "headline": "Wkładasz palec w ziemię i dalej nie wiesz?",
+    "body": "Sonda Grano sięga do korzeni i pokazuje wilgotność na tarczy.",
+    "cta": "Sprawdź sondę Grano →",
+    "source": "report §4, §7, §10; the finger test as the existing alternative",
+    "motivation": "Measure moisture at root depth instead of judging only the top layer with a finger.",
+    "research_basis": "Raport: test palcem sprawdza kilka centymetrów ziemi; w dużych doniczkach korzenie są głębiej.",
+    "how_the_words_were_made": "Nazwano dokładnie czynność zastępczą; body przedstawia, czym sonda różni się od palca."
+   },
+   {
+    "brand": "Grano",
+    "headline": "Zostawiasz sąsiadce kartkę, kiedy podlewać?",
+    "body": "Grano pokaże jej na tarczy, czy dziś podlać.",
+    "cta": "Sprawdź sondę Grano →",
+    "source": "report §6, §9; plants left with someone else during holidays",
+    "motivation": "Let the person looking after the plants decide from the dial, not from written instructions.",
+    "research_basis": "Język kategorii: „pisałam sąsiadce, ile wody do której doniczki, i i tak połowa była przelana”.",
+    "how_the_words_were_made": "Konkretny moment przed wyjazdem zamieniono w pytanie o kartkę; body pokazuje, że decyzję podejmuje tarcza, bez obietnicy uratowania roślin."
+   },
+   {
+    "brand": "Grano",
+    "headline": "Kolejny storczyk przelany?",
+    "body": "Wsuń Grano do doniczki, zanim znowu podlejesz.",
+    "cta": "Sprawdź sondę Grano →",
+    "source": "report §5B, §8, §12; repeated losses from overwatering",
+    "motivation": "Check before watering, after earlier plants were lost to too much water.",
+    "research_basis": "Raport: nadmiar wody jest najczęściej opisywaną przyczyną utraty roślin doniczkowych w kategorii.",
+    "how_the_words_were_made": "Słowo „kolejny” niesie powtarzający się skutek; body mówi, kiedy użyć sondy, bez cyfr i gwarancji."
+   },
+   {
+    "brand": "Sorte",
+    "headline": "Po prysznicu woda długo stoi w brodziku?",
+    "body": "Sitko Sorte zatrzymuje włosy, zanim trafią do odpływu.",
+    "cta": "Sprawdź sitko Sorte →",
+    "source": "report §2–3, §5–6, §8, §10; slow drain after every shower",
+    "motivation": "Stop hair from reaching the drain instead of waiting for standing water after each shower.",
+    "research_basis": "Raport: włosy w syfonie są najczęstszą przyczyną wolno spływającej wody w brodziku.",
+    "how_the_words_were_made": "Nazwano widoczny skutek po każdym prysznicu; dopowiedzenie wyjaśnia, co sitko zmienia u źródła."
+   },
+   {
+    "brand": "Sorte",
+    "headline": "Po prysznicu woda długo stoi w brodziku?",
+    "body": "Sitko Sorte zatrzymuje włosy, zanim trafią do odpływu.",
+    "cta": "Sprawdź sitko Sorte →",
+    "source": "same argument as A1: report §2–3, §6, §8, §10",
+    "motivation": "Same argument as A1, a product-focused execution with the exact copy locked.",
+    "research_basis": "Jak A1.",
+    "how_the_words_were_made": "Ten sam tekst i argument w drugiej oprawie."
+   },
+   {
+    "brand": "Sorte",
+    "headline": "Myjesz głowę. Włosy płyną do odpływu.",
+    "body": "Sorte zatrzymuje je na wierzchu, zanim zatkają syfon.",
+    "cta": "Sprawdź sitko Sorte →",
+    "source": "same angle, cause-focused execution: report §2, §5, §8, §10",
+    "motivation": "Same underlying slow-drain argument, now showing the moment the hair goes down rather than counting it as a new angle.",
+    "research_basis": "Raport §10: „Myjesz głowę. Włosy płyną do odpływu.”",
+    "how_the_words_were_made": "Headline przeniesiono dosłownie. To inny hook dla tego samego problemu, nie sztucznie odrębny angle."
+   },
+   {
+    "brand": "Sorte",
+    "headline": "Wyciągasz z odpływu kłąb włosów palcami?",
+    "body": "Z Sorte zdejmujesz je z wierzchu sitka.",
+    "cta": "Sprawdź sitko Sorte →",
+    "source": "report §1–3, §7, §10; unpleasant manual drain cleaning",
+    "motivation": "Remove hair from the top of the catcher instead of pulling it out of the drain by hand.",
+    "research_basis": "Język kategorii: „raz w miesiącu odkręcam kratkę i wyciągam to ręką, nienawidzę tego”.",
+    "how_the_words_were_made": "Nieprzyjemną czynność nazwano wprost; body opisuje tylko zmianę miejsca, z którego zbiera się włosy. Nie obiecano, że odpływ nigdy się nie zatka."
+   },
+   {
+    "brand": "Sorte",
+    "headline": "Płaska kratka odpływu w brodziku?",
+    "body": "Sitko Sorte: 11 cm średnicy, leży płasko na kratce.",
+    "cta": "Sprawdź sitko Sorte →",
+    "source": "report §1–3, §7, §9; actual SKU diameter and flat placement",
+    "motivation": "Let the buyer check fit against a known diameter and a flat drain, without claiming universal compatibility.",
+    "research_basis": "Dokładny wybrany wariant: 11 cm średnicy, płaskie silikonowe sitko kładzione na kratkę odpływu.",
+    "how_the_words_were_made": "Połączono typ odpływu z rzeczywistym wymiarem. Nie obiecano pasowania do każdego brodzika."
+   }
+  ],
+  "native_redaction": [
+   {
+    "brand": "Aerko",
+    "rejected_caption": [
+     "Wilgotność 68%?",
+     "Wolę wiedzieć niż zgadywać."
+    ],
+    "accepted_caption_lines": [
+     "co rano mokry parapet",
+     "i ścieram go ręcznikiem",
+     "postawiłam tu ten mały miernik",
+     "teraz widzę, kiedy otworzyć okno,",
+     "a nie wietrzę na oko"
+    ],
+    "from_accepted_argument": "morning_condensation"
+   },
+   {
+    "brand": "Grano",
+    "rejected_caption": [
+     "Podlewam,",
+     "kiedy tarcza tak mówi."
+    ],
+    "accepted_caption_lines": [
+     "trzeci storczyk w tym roku",
+     "i znowu przelany",
+     "podlewałam, bo wierzch był suchy",
+     "teraz najpierw wsadzam to w ziemię",
+     "i dopiero potem biorę konewkę"
+    ],
+    "from_accepted_argument": "watering_by_schedule"
+   },
+   {
+    "brand": "Sorte",
+    "rejected_caption": [
+     "Myję głowę.",
+     "Odpływ zostaje czysty."
+    ],
+    "accepted_caption_lines": [
+     "po każdym myciu głowy",
+     "stoję po kostki w wodzie",
+     "wyciąganie tego z odpływu to dramat",
+     "więc leży tu teraz to sitko —",
+     "zbieram wszystko z wierzchu"
+    ],
+    "from_accepted_argument": "slow_drain_after_shower"
+   }
+  ]
+ },
+ "identity_examples": [
+  {
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "sku_identity": "Match the hygrometer in reference 1: small square WHITE matte plastic body about 6 × 6 cm and 2 cm deep with softly rounded corners, a large monochrome LCD with black segment digits taking the upper two thirds of the front, temperature on the upper row and humidity on the lower row with small °C and % symbols, a tiny comfort face icon at the lower left of the display and a thin gray frame around the LCD. On the back: one small round recessed button, a fold-out stand and a flat round magnet. No colored backlight, touch buttons, Wi-Fi, app, smartphone pairing, external probe cable or second sensor. Preserve tiny original factory markings if visible; do not add an Aerko wordmark to the physical product. One device only. In use it stands upright on its fold-out stand on a shelf, windowsill or bedside table, or holds flat to a metal surface by its magnet; never stuck to glass, propped on nothing or floating. When the display is visible, show only simple coherent values, 21.5°C on the upper row and 64% on the lower row, identical everywhere in the ad; never nonsensical repeated segments, 88888 or mixed partial digits. These are illustrative readings, not a measured result. Otherwise angle the display away so the digits are not a featured legible result. Do not fabricate mould warnings, health readings, accuracy or certification claims.",
+   "logo_description": "Use the exact reference logo: a single teal circle broken at the upper right by a small open gap, with a lowercase dark slate aerko wordmark. Keep the gap and the single circle, not an invented water drop, cloud or thermometer icon."
+  },
+  {
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "sku_identity": "Match reference 1: exactly ONE soil moisture meter: a round light-green plastic head about 5 cm across with a domed clear window over a printed analog dial (DRY / MOIST / WET scale running from red through green to blue, one thin black needle), a short dark-green collar below the head and ONE slim stainless steel probe about 20 cm long with a pointed tip. No battery compartment, LCD, buttons, light sensor, pH scale, second probe or app. The printed scale words are factory print and may stay small. Do not print Grano on the head unless it appears in reference 1. In use, push most of the steel probe vertically into the soil of ONE indoor pot, about halfway between the stem and the pot wall, so the tip reaches the root zone. Leave the green head, the collar and only a SHORT exposed steel neck outside. Once inserted the meter stands upright on its own; a hand may hold the head while pushing it in. Ordinary potting soil, one real houseplant and a plain pot; no water poured over the dial and no meter lying in a saucer of water. The needle may point to a position consistent with the scene (dry soil in the DRY zone) as an illustration, not a measured result. Do not fabricate claims about plant health, saving plants, watering schedules or precision. Exactly one meter; supplier photos with several meters in different pots are a collage, not the included set.",
+   "logo_description": "Exact reference logo: a small olive-green sprout of two rounded leaves growing from a short vertical line, with a black Grano wordmark in rounded lowercase. Preserve the two-leaf sprout and the spelling, do not replace it with a watering can, a drop or a potted plant."
+  },
+  {
+   "product": "Sorte silicone shower drain hair catcher",
+   "sku_identity": "Match the GRAPHITE-GRAY silicone catcher in reference 1, actual diameter 11 cm: a flat round soft disc about 4 mm thick with a slightly raised outer rim, a low central dome perforated by small round holes in concentric rings, and one short flat pull tab on the rim. One catcher, not a metal strainer, a plug, a suction-cup cover, a basket insert or a bright colored version. Gray dimension lines and English supplier headings in the reference are annotations, not physical print on the product; do not reproduce them. Installation: the catcher lies FLAT and centered over the shower or bathtub drain grate, the dome directly above the drain opening, its rim resting on the tray around the grate with no side lifted. Water runs along the tray toward it and drops through the holes by gravity into the drain beneath; hair stays on top of the dome. Keep the size realistic relative to the drain, feet and tray. Use a few REAL water droplets and a thin film of water, never glowing arrows, foam rivers or water flowing uphill. If hair is shown, it is a small believable amount on top, not grotesque. Do not imply that the drain will never clog, a fit for every drain, antibacterial properties or automatic cleaning.",
+   "logo_description": "Exact reference logo: three short navy horizontal strokes stacked like a small grille, the middle one shorter, beside a navy Sorte wordmark with a rounded S. Keep the grille strokes and the rounded S, no new water drop, shower head or swirl icon."
+  }
+ ],
+ "context_examples": [
+  {
+   "art": "phone",
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "context": "Everyday morning snapshot of a bedroom windowsill: fogged lower edge of the window glass with a few real condensation drops, a folded towel at the sill corner, and the actual white hygrometer standing on its fold-out stand beside a small plant. One forearm enters from the right edge holding a mug, no torso or head in this intentional detail crop. Display at an oblique angle, digits not a featured result."
+  },
+  {
+   "art": "minimal",
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "context": "Minimal studio arrangement of the actual single meter lying diagonally on a pale surface, whole steel probe and green dial head visible, needle at rest. A tiny illustrated pot outline in the distance supplies context, without soil, a plant, an inserted second meter or multiple products."
+  },
+  {
+   "art": "poster",
+   "product": "Sorte silicone shower drain hair catcher",
+   "context": "A small faithful photographic graphite catcher cutout in one corner of a strongly navy type poster. Correct round shape, raised rim, perforated dome and pull tab; no shower tray needed in the studio cutout, no water stream or extra written dimensions."
+  },
+  {
+   "art": "scrapbook",
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "context": "Three casual home snapshots: a misted window with a wiped streak; ONE real white hygrometer standing on a bookshelf in a separate photo; a cracked-open window with a curtain moving in the third. No readable personal details, no second device, no invented supplier bundle."
+  },
+  {
+   "art": "editorial",
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "context": "Tall editorial photograph of ONE large leafy houseplant in a plain terracotta pot with the actual single probe pushed deep into the soil halfway between stem and pot wall, green head and a short steel neck above the soil. Dial readable as a needle position, not numbers. No hands or other people, no watering can pouring, no cut-through soil view or multiple pots. Natural soil texture, authentic components."
+  },
+  {
+   "art": "explainer",
+   "product": "Sorte silicone shower drain hair catcher",
+   "context": "Central faithful photographic graphite catcher lying flat over a simplified shower drain grate. Two restrained diagram arrows follow the water across the tray toward the catcher and down through its holes into the drain to explain the gravity route; a thin line marks hair staying on top. No fake internal pipework, suction cups, powered device or extra text labels. Keep the real 11 cm proportions and only a few water droplets."
+  },
+  {
+   "art": "split",
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "context": "Left conceptual photo: a hand wiping a wet windowsill with a towel, no face. Right photo: the same windowsill dry in daylight with the actual white hygrometer standing on its stand and the window slightly open. No numeric results featured and no torso; the two halves explain the existing habit versus knowing when to air the room."
+  },
+  {
+   "art": "macro",
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "context": "Tight real detail of the authentic single probe entering dark potting soil, the green head and a short steel neck visible, a few soil crumbs on the collar; the leaves of the plant softly in the upper background. No duplicate loose probe, oversized magic needle, several pots or water pouring. Soil texture and the moment of checking dominate."
+  },
+  {
+   "art": "illustrated",
+   "product": "Sorte silicone shower drain hair catcher",
+   "context": "Flat illustrated shower tray and drain background with ONE photographic authentic graphite catcher lying flat and centered on the drawn grate. A few illustrated droplets run toward it; a small believable tuft of hair rests on top of the dome. The catcher itself remains photographic with its real rim, holes and tab. No cartoon redesign, extra basket or floating parts."
+  },
+  {
+   "art": "dark",
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "context": "Actual white hygrometer on its fold-out stand on a dark bedside table at night, a dim warm lamp at the frame edge and a dark window behind. Display angled away, white housing lit faithfully, no people or invented accessories. Quiet focus on the device supports checking the bedroom air before sleep."
+  }
+ ],
+ "correction_example": "Correct only the physical probe insertion in reference 1, the existing complete Grano advertisement. Preserve the entire art direction, page composition, exact Polish marketing words, authentic Grano logo, photographic quality and all surrounding objects. Reference 2 is the actual SKU and reference 3 the logo. The single existing steel probe must be pushed DEEPLY and vertically into the soil of the pot, about halfway between the stem and the pot wall. Leave the round green dial head and the dark-green collar completely outside. Between the lower edge of the collar and the soil surface leave only a SHORT 5–8 mm steel neck exposed, at most ONE FIFTH of the visible head diameter. The rest of the steel probe is INSIDE the soil and invisible. The tip must sit deep in the root zone. Do not shorten or change the manufactured probe, simply insert it farther. It is the same one meter, no extra loose probe or second meter. Keep realistic contact and a few disturbed soil crumbs at the entry point. Preserve the analog dial with its DRY / MOIST / WET print and one needle; no digital display or numbers. Return a complete portrait 4:5 advertisement generated entirely by the model, with all original text and logo intact and readable. Change nothing else.",
+ "review_log": [
+  {
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "art": "phone",
+   "final_version": "v1",
+   "notes": "Full-bleed phone-like morning photo; natural hand at the edge, device on its stand, coherent windowsill. Copy, logo and contrast visually correct; distinct from old header/photo/footer.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "art": "minimal",
+   "final_version": "v2",
+   "notes": "Corrected: much more white space, smaller isolated packshot, headline below and left; exact copy and SKU.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "art": "poster",
+   "final_version": "v1",
+   "notes": "Strong solid-color typographic poster; exact copy, faithful packshot and logo. Mobile legibility good, clearly distinct.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "art": "scrapbook",
+   "final_version": "v2",
+   "notes": "Corrected image visually reviewed: exact copy and logo retained, SKU faithful, requested edit resolved; composition remains distinct.",
+   "corrected_defects": [
+    "LCD shows repetitive nonsensical digits; show simple coherent readings or angle the screen away."
+   ]
+  },
+  {
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "art": "editorial",
+   "final_version": "v1",
+   "notes": "Visually reviewed: exact copy and authentic logo, faithful SKU, coherent use/anatomy, clear editorial composition and mobile readability.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "art": "explainer",
+   "final_version": "v1",
+   "notes": "Visually reviewed: exact copy and authentic logo, faithful SKU, coherent use/anatomy, clear explainer composition and mobile readability.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "art": "split",
+   "final_version": "v2",
+   "notes": "Corrected image visually reviewed: exact copy and logo retained, SKU faithful, requested edit resolved; composition remains distinct.",
+   "corrected_defects": [
+    "LCD shows repetitive nonsensical digits; show simple coherent readings or angle the screen away."
+   ]
+  },
+  {
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "art": "macro",
+   "final_version": "v1",
+   "notes": "Visually reviewed: exact copy and authentic logo, faithful SKU, coherent use/anatomy, clear macro composition and mobile readability.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "art": "illustrated",
+   "final_version": "v2",
+   "notes": "Corrected image visually reviewed: exact copy and logo retained, SKU faithful, requested edit resolved; composition remains distinct.",
+   "corrected_defects": [
+    "LCD shows repetitive nonsensical digits; show simple coherent readings or angle the screen away."
+   ]
+  },
+  {
+   "product": "Aerko digital thermo-hygrometer (white, magnet)",
+   "art": "dark",
+   "final_version": "v1",
+   "notes": "Visually reviewed: exact copy and authentic logo, faithful SKU, coherent use/anatomy, clear dark composition and mobile readability.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "art": "phone",
+   "final_version": "v2",
+   "notes": "CTA now dark on subtle ivory caption. Natural hand, plausible needle position, phone-style composition retained.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "art": "minimal",
+   "final_version": "v3",
+   "notes": "Corrected image visually reviewed: exact copy and logo retained, SKU faithful, requested edit resolved; composition remains distinct.",
+   "corrected_defects": [
+    "Packshot must have no pot, soil or plant scene."
+   ]
+  },
+  {
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "art": "poster",
+   "final_version": "v1",
+   "notes": "Strong solid-color typographic poster; exact copy, faithful packshot and logo. Mobile legibility good, clearly distinct.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "art": "scrapbook",
+   "final_version": "v2",
+   "notes": "Corrected image visually reviewed: exact copy and logo retained, SKU faithful, requested edit resolved; composition remains distinct.",
+   "corrected_defects": [
+    "Steel shaft exposed too far; insert probe to short neck."
+   ]
+  },
+  {
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "art": "editorial",
+   "final_version": "v2",
+   "notes": "Corrected image visually reviewed: exact copy and logo retained, SKU faithful, requested edit resolved; composition remains distinct.",
+   "corrected_defects": [
+    "Steel shaft exposed too far; insert probe to short neck."
+   ]
+  },
+  {
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "art": "explainer",
+   "final_version": "v2",
+   "notes": "Corrected image visually reviewed: exact copy and logo retained, SKU faithful, requested edit resolved; composition remains distinct.",
+   "corrected_defects": [
+    "Steel shaft exposed too far; insert probe to short neck."
+   ]
+  },
+  {
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "art": "split",
+   "final_version": "v2",
+   "notes": "Corrected image visually reviewed: exact copy and logo retained, SKU faithful, requested edit resolved; composition remains distinct.",
+   "corrected_defects": [
+    "Steel shaft exposed too far; insert probe to short neck."
+   ]
+  },
+  {
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "art": "macro",
+   "final_version": "v2",
+   "notes": "Corrected image visually reviewed: exact copy and logo retained, SKU faithful, requested edit resolved; composition remains distinct.",
+   "corrected_defects": [
+    "Steel shaft exposed too far; insert probe to short neck."
+   ]
+  },
+  {
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "art": "illustrated",
+   "final_version": "v1",
+   "notes": "Visually reviewed: exact copy and authentic logo, faithful SKU, coherent use/anatomy, clear illustrated composition and mobile readability.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Grano soil moisture meter (single probe, analog dial)",
+   "art": "dark",
+   "final_version": "v1",
+   "notes": "Visually reviewed: exact copy and authentic logo, faithful SKU, coherent use/anatomy, clear dark composition and mobile readability.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Sorte silicone shower drain hair catcher",
+   "art": "phone",
+   "final_version": "v1",
+   "notes": "Natural phone-like shower tray photo, one cropped foot at the edge, faithful graphite catcher flat on the grate. Copy correct; brand corner mark and overlaid typography, no footer.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Sorte silicone shower drain hair catcher",
+   "art": "minimal",
+   "final_version": "v2",
+   "notes": "Corrected: much more white space, smaller isolated packshot, headline below and left; exact copy and SKU.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Sorte silicone shower drain hair catcher",
+   "art": "poster",
+   "final_version": "v1",
+   "notes": "Strong solid-color typographic poster; exact copy, faithful packshot and logo. Mobile legibility good, clearly distinct.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Sorte silicone shower drain hair catcher",
+   "art": "scrapbook",
+   "final_version": "v1",
+   "notes": "Torn-paper collage, offset photo scraps and text notes. Exact copy, faithful SKU/use, anatomy and contact coherent.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Sorte silicone shower drain hair catcher",
+   "art": "editorial",
+   "final_version": "v1",
+   "notes": "Visually reviewed: exact copy and authentic logo, faithful SKU, coherent use/anatomy, clear editorial composition and mobile readability.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Sorte silicone shower drain hair catcher",
+   "art": "explainer",
+   "final_version": "v1",
+   "notes": "Visually reviewed: exact copy and authentic logo, faithful SKU, coherent use/anatomy, clear explainer composition and mobile readability.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Sorte silicone shower drain hair catcher",
+   "art": "split",
+   "final_version": "v1",
+   "notes": "Visually reviewed: exact copy and authentic logo, faithful SKU, coherent use/anatomy, clear split composition and mobile readability.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Sorte silicone shower drain hair catcher",
+   "art": "macro",
+   "final_version": "v1",
+   "notes": "Visually reviewed: exact copy and authentic logo, faithful SKU, coherent use/anatomy, clear macro composition and mobile readability.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Sorte silicone shower drain hair catcher",
+   "art": "illustrated",
+   "final_version": "v1",
+   "notes": "Visually reviewed: exact copy and authentic logo, faithful SKU, coherent use/anatomy, clear illustrated composition and mobile readability.",
+   "corrected_defects": []
+  },
+  {
+   "product": "Sorte silicone shower drain hair catcher",
+   "art": "dark",
+   "final_version": "v1",
+   "notes": "Visually reviewed: exact copy and authentic logo, faithful SKU, coherent use/anatomy, clear dark composition and mobile readability.",
+   "corrected_defects": []
+  }
+ ],
+ "correction_examples": [
+  {
+   "defect": "Steel shaft exposed too far; insert probe to short neck.",
+   "prompt": "Correct only the physical probe insertion in reference 1, the existing complete Grano advertisement. Preserve the entire art direction, page composition, exact Polish marketing words, authentic Grano logo, photographic quality and all surrounding objects. Reference 2 is the actual SKU and reference 3 the logo. The single existing steel probe must be pushed DEEPLY and vertically into the soil of the pot, about halfway between the stem and the pot wall. Leave the round green dial head and the dark-green collar completely outside. Between the lower edge of the collar and the soil surface leave only a SHORT 5–8 mm steel neck exposed, at most ONE FIFTH of the visible head diameter. The rest of the steel probe is INSIDE the soil and invisible. The tip must sit deep in the root zone. Do not shorten or change the manufactured probe, simply insert it farther. It is the same one meter, no extra loose probe or second meter. Keep realistic contact and a few disturbed soil crumbs at the entry point. Preserve the analog dial with its DRY / MOIST / WET print and one needle; no digital display or numbers. Return a complete portrait 4:5 advertisement generated entirely by the model, with all original text and logo intact and readable. Change nothing else."
+  },
+  {
+   "defect": "LCD shows repetitive nonsensical digits; show simple coherent readings or angle the screen away.",
+   "prompt": "Edit ONLY the LCD appearance on the hygrometer in reference 1, the existing complete Aerko advertisement. Reference 2 is the selected SKU; reference 3 the authentic logo. Keep the entire graphical style, photographs/illustrations, text, original logo, device geometry, stand, button, surroundings, anatomy and objects exactly unchanged. Replace the repeated segments with two simple coherent readings in the original black segment style: 21.5°C on the upper row and 64% on the lower row, with the small comfort icon at the lower left. Do not show nonsensical repeating segments or 88888. The same original LCD rectangle remains in its original location with realistic subtle reflectivity. Do not invent warnings, measured results, icons, certifications or product functions. Preserve exact Polish text and legibility, all three advertising sentences intact. Return only the corrected complete 4:5 raster advertisement; every element remains part of the model's output."
+  },
+  {
+   "defect": "Minimal design was too busy: much more white space, smaller isolated packshot, headline below and left.",
+   "prompt": "Redesign the complete ad from reference 1 as a truly spare minimal composition. Reference 1 is ONLY the previous candidate for the exact words, not a composition to retain. Reference 2 identifies the actual product and reference 3 is the authentic logo. Generate ALL text, logo and photographic elements together in the returned image. Do not enlarge the product to fill the canvas. Portrait 4:5.\n\nUse a flat warm WHITE background with at least 65 percent empty, unmarked space. No room, window, plant, shower tray, lifestyle props, line illustrations, gradient photo filling the background or footer band. ONE complete small photographic product packshot contained entirely in a box at x=57–88% and y=18–43%. It must occupy at most 22% of canvas width, with full product visible. Rest it on a barely visible white surface and subtle shadow so it does not look mysteriously suspended. For the catcher use a loose packshot lying flat with no drain, rim, dome and pull tab visible; for the soil meter show one meter lying down with the whole probe, no pot or soil; for the hygrometer show one device on its fold-out stand, display angled away. Original logo is tiny, total width 13% of canvas, at x=7%, y=7%. Headline is restrained medium-weight sans at x=7%, y=60%, occupying at most 70% of width and at most 16% of height; at most three deliberate lines and readable at phone width. Body directly below at x=7%, y=79%, occupying at most 80% of width. CTA is small but legible plain underlined text at x=7%, y=92%. No other copy. The broad empty CENTRAL area is essential. Avoid giant bold headline or a full-canvas product hero.\n\nPRODUCT AND BRAND:\nMatch the hygrometer in reference 1: small square WHITE matte plastic body about 6 × 6 cm and 2 cm deep with softly rounded corners, a large monochrome LCD with black segment digits taking the upper two thirds of the front, temperature on the upper row and humidity on the lower row with small °C and % symbols, a tiny comfort face icon at the lower left of the display and a thin gray frame around the LCD. On the back: one small round recessed button, a fold-out stand and a flat round magnet. No colored backlight, touch buttons, Wi-Fi, app, smartphone pairing, external probe cable or second sensor. Preserve tiny original factory markings if visible; do not add an Aerko wordmark to the physical product. One device only. In use it stands upright on its fold-out stand on a shelf, windowsill or bedside table, or holds flat to a metal surface by its magnet; never stuck to glass, propped on nothing or floating. When the display is visible, show only simple coherent values, 21.5°C on the upper row and 64% on the lower row, identical everywhere in the ad; never nonsensical repeated segments, 88888 or mixed partial digits. These are illustrative readings, not a measured result. Otherwise angle the display away so the digits are not a featured legible result. Do not fabricate mould warnings, health readings, accuracy or certification claims.\n\nACTUAL BRAND IDENTITY:\nAerko: Manrope-like rounded geometric sans serif, headings semibold and body regular. Off-white #F7F8F6, pale mint #E3F1EE, teal #1F8A84, deep slate #24343A/#3C4F55 and soft gray #A9B5B3. Use the exact reference logo: a single teal circle broken at the upper right by a small open gap, with a lowercase dark slate aerko wordmark. Keep the gap and the single circle, not an invented water drop, cloud or thermometer icon.\n\n\nEXACT HEADLINE: Wietrzysz na wyczucie?\nEXACT BODY: Aerko pokazuje, ile wilgoci jest teraz w pokoju.\nEXACT CTA: Sprawdź miernik Aerko →\n\nRender exact Polish spelling and all diacritics. Leave at least 4% safe margin. Return the complete raster advertisement."
+  }
+ ]
+}

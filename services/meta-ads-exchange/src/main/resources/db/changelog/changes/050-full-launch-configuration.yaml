@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 050-full-launch-configuration
+      author: codex
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE meta_full_launch_requests ADD COLUMN execution_configuration_json text;
+              ALTER TABLE meta_full_launch_requests ADD COLUMN execution_credential_fingerprint varchar(64);

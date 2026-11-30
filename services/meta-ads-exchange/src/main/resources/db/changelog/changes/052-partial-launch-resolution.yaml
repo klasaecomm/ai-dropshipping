@@ -1,0 +1,17 @@
+databaseChangeLog:
+  - changeSet:
+      id: 052-partial-launch-resolution
+      author: codex
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE meta_full_launch_requests ADD COLUMN closed_after_review boolean NOT NULL DEFAULT false;
+              CREATE TABLE meta_partial_launch_reviews (
+                id uuid PRIMARY KEY, request_id uuid NOT NULL, owner_user_id varchar(255) NOT NULL,
+                meta_account_id uuid NOT NULL, review_json text NOT NULL, created_at timestamp with time zone NOT NULL
+              );
+              CREATE TABLE meta_partial_launch_decisions (
+                review_id uuid PRIMARY KEY REFERENCES meta_partial_launch_reviews(id), request_id uuid NOT NULL,
+                owner_user_id varchar(255) NOT NULL, meta_account_id uuid NOT NULL, decision_json text NOT NULL,
+                decided_at timestamp with time zone NOT NULL
+              );

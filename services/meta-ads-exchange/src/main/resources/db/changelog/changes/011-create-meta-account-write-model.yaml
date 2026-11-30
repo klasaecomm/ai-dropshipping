@@ -1,0 +1,330 @@
+databaseChangeLog:
+  - changeSet:
+      id: 011-create-meta-accounts
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_accounts
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: business_id
+                  type: varchar(255)
+              - column:
+                  name: currency
+                  type: varchar(32)
+              - column:
+                  name: timezone
+                  type: varchar(255)
+              - column:
+                  name: pixel_id
+                  type: varchar(255)
+              - column:
+                  name: encrypted_access_token
+                  type: varchar(4000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: token_status
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_health_checked_at
+                  type: timestamp
+              - column:
+                  name: last_error
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: meta_accounts
+            columnNames: owner_user_id, meta_account_id
+            constraintName: uk_meta_accounts_owner_meta_account
+        - createIndex:
+            tableName: meta_accounts
+            indexName: idx_meta_accounts_owner_status
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: status
+
+  - changeSet:
+      id: 012-create-meta-assets
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_assets
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: storage_path
+                  type: varchar(1000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: original_filename
+                  type: varchar(255)
+              - column:
+                  name: mime_type
+                  type: varchar(255)
+              - column:
+                  name: size_bytes
+                  type: bigint
+              - column:
+                  name: checksum
+                  type: varchar(255)
+              - column:
+                  name: type
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_image_hash
+                  type: varchar(255)
+              - column:
+                  name: meta_video_id
+                  type: varchar(255)
+              - column:
+                  name: status
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: error_message
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_assets
+            indexName: idx_meta_assets_owner_account
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+
+  - changeSet:
+      id: 013-create-meta-creatives
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_creatives
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: asset_id
+                  type: uuid
+              - column:
+                  name: meta_creative_id
+                  type: varchar(255)
+              - column:
+                  name: name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: headline
+                  type: varchar(255)
+              - column:
+                  name: primary_text
+                  type: varchar(1000)
+              - column:
+                  name: description
+                  type: varchar(1000)
+              - column:
+                  name: cta
+                  type: varchar(255)
+              - column:
+                  name: landing_url
+                  type: varchar(1000)
+              - column:
+                  name: status
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: error_message
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_creatives
+            indexName: idx_meta_creatives_owner_account
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+
+  - changeSet:
+      id: 014-create-meta-full-launch-requests
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_full_launch_requests
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: meta_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: campaign_name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: product_id
+                  type: varchar(255)
+              - column:
+                  name: brand_id
+                  type: varchar(255)
+              - column:
+                  name: campaign_type
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: preset
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: current_step
+                  type: varchar(255)
+              - column:
+                  name: meta_campaign_id
+                  type: varchar(255)
+              - column:
+                  name: payload_json
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: error_message
+                  type: varchar(4000)
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_full_launch_requests
+            indexName: idx_meta_full_launch_owner_account
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: meta_account_id
+
+  - changeSet:
+      id: 015-refine-meta-full-launch-payload-json-type-h2
+      author: codex
+      dbms: h2
+      changes:
+        - modifyDataType:
+            tableName: meta_full_launch_requests
+            columnName: payload_json
+            newDataType: varchar(1000000)

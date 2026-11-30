@@ -1,0 +1,22 @@
+databaseChangeLog:
+  - changeSet:
+      id: 009-add-campaign-type-to-meta-campaign-launch-requests
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_campaign_launch_requests
+            columns:
+              - column:
+                  name: campaign_type
+                  type: varchar(255)
+                  defaultValue: TEST
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_campaign_launch_requests
+            indexName: idx_meta_campaign_launch_requests_owner_campaign_type
+            columns:
+              - column:
+                  name: owner_user_id
+              - column:
+                  name: campaign_type

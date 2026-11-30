@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 047-cancel-unaccepted-launch
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_full_launch_requests
+            columns:
+              - column:
+                  name: cancelled_before_dispatch
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false

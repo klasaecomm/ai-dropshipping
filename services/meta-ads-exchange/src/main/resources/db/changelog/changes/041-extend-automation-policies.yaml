@@ -1,0 +1,37 @@
+databaseChangeLog:
+  - changeSet:
+      id: 041-extend-automation-policies
+      author: codex
+      changes:
+        - addColumn:
+            tableName: automation_policies
+            columns:
+              - column:
+                  name: description
+                  type: varchar(1000)
+              - column:
+                  name: policy_type
+                  type: varchar(64)
+                  defaultValue: CUSTOM
+                  constraints:
+                    nullable: false
+              - column:
+                  name: policy_scope
+                  type: varchar(64)
+                  defaultValue: GLOBAL_ACCOUNT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: scope_value
+                  type: varchar(255)
+              - column:
+                  name: deleted_at
+                  type: timestamp with time zone
+        - createIndex:
+            tableName: automation_policies
+            indexName: idx_automation_policies_owner_account_active
+            columns:
+              - column: { name: owner_user_id }
+              - column: { name: meta_account_id }
+              - column: { name: enabled }
+              - column: { name: deleted_at }

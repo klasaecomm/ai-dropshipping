@@ -1,0 +1,48 @@
+app:
+  security:
+    enabled: ${APP_TEST_SECURITY_ENABLED:true}
+    user-id-claim: ${APP_TEST_SECURITY_USER_ID_CLAIM:sub}
+    mock-token:
+      enabled: ${APP_TEST_MOCK_TOKEN_ENABLED:true}
+      token: ${APP_TEST_MOCK_BEARER_TOKEN:test-token}
+      user-id: ${APP_TEST_MOCK_USER_ID:test-user}
+      roles:
+        - META_ADS_ADMIN
+        - META_ADS_BUYER
+        - META_ADS_VIEWER
+        - META_ADS_SYSTEM
+  outbox:
+    router-delay-ms: ${OUTBOX_ROUTER_DELAY_MS:1000}
+  meta:
+    app-secret: ${META_TEST_APP_SECRET:}
+    app-id: ${META_TEST_APP_ID:}
+    api-version: ${META_TEST_API_VERSION:v25.0}
+    endpoint-base: ${META_TEST_API_ENDPOINT_BASE:https://graph.facebook.com}
+    video-endpoint-base: ${META_TEST_VIDEO_API_ENDPOINT_BASE:https://graph-video.facebook.com}
+    debug: ${META_TEST_API_DEBUG:false}
+    crash-report-enabled: ${META_TEST_API_CRASH_REPORT_ENABLED:false}
+    write-enabled: ${META_TEST_API_WRITE_ENABLED:true}
+    app-secret-proof-enabled: ${META_TEST_APP_SECRET_PROOF_ENABLED:false}
+    campaign-refresh-enabled: ${META_TEST_CAMPAIGN_REFRESH_ENABLED:false}
+    campaign-refresh-delay-ms: ${META_TEST_CAMPAIGN_REFRESH_DELAY_MS:60000}
+    token-encryption-key: ${META_TEST_TOKEN_ENCRYPTION_KEY:${META_TOKEN_ENCRYPTION_KEY:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}}
+    account-health-check:
+      enabled: ${META_TEST_ACCOUNT_HEALTH_CHECK_ENABLED:false}
+    account-health-check-delay-ms: ${META_TEST_ACCOUNT_HEALTH_CHECK_DELAY_MS:300000}
+  storage:
+    endpoint: ${APP_TEST_STORAGE_ENDPOINT:${APP_STORAGE_ENDPOINT:http://localhost:9000}}
+    access-key: ${APP_TEST_STORAGE_ACCESS_KEY:${APP_STORAGE_ACCESS_KEY:meta-ads}}
+    secret-key: ${APP_TEST_STORAGE_SECRET_KEY:${APP_STORAGE_SECRET_KEY:meta-ads-secret}}
+    bucket: ${APP_TEST_STORAGE_BUCKET:${APP_STORAGE_BUCKET:meta-creatives}}
+    temp-directory: ${APP_TEST_STORAGE_TEMP_DIRECTORY:${APP_STORAGE_TEMP_DIRECTORY:./build/tmp/meta-assets-test}}
+
+spring:
+  liquibase:
+    contexts: ${LIQUIBASE_CONTEXTS:app,test}
+    drop-first: ${LIQUIBASE_DROP_FIRST:true}
+
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:true}

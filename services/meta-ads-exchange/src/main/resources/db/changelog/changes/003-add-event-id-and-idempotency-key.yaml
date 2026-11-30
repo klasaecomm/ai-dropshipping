@@ -1,0 +1,88 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-add-event-id-and-idempotency-key-to-meta-ads-command-executions
+      author: codex
+      validCheckSum: ANY
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: meta_ads_command_executions
+        - columnExists:
+            tableName: meta_ads_command_executions
+            columnName: command_id
+        - not:
+            - columnExists:
+                tableName: meta_ads_command_executions
+                columnName: idempotency_key
+      changes:
+        - renameColumn:
+            tableName: meta_ads_command_executions
+            oldColumnName: command_id
+            newColumnName: idempotency_key
+            columnDataType: varchar(255)
+
+  - changeSet:
+      id: 005-add-idempotency-key-column-if-missing
+      author: codex
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: meta_ads_command_executions
+        - not:
+            - columnExists:
+                tableName: meta_ads_command_executions
+                columnName: idempotency_key
+      changes:
+        - addColumn:
+            tableName: meta_ads_command_executions
+            columns:
+              - column:
+                  name: idempotency_key
+                  type: varchar(255)
+                  defaultValue: legacy-command
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 005-add-event-id-column-to-meta-ads-command-executions
+      author: codex
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: meta_ads_command_executions
+        - not:
+            - columnExists:
+                tableName: meta_ads_command_executions
+                columnName: event_id
+      changes:
+        - addColumn:
+            tableName: meta_ads_command_executions
+            columns:
+              - column:
+                  name: event_id
+                  type: varchar(255)
+                  defaultValue: legacy-event
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 005-create-meta-ads-command-executions-event-id-index
+      author: codex
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: meta_ads_command_executions
+        - columnExists:
+            tableName: meta_ads_command_executions
+            columnName: event_id
+        - not:
+            - indexExists:
+                tableName: meta_ads_command_executions
+                indexName: idx_meta_ads_command_executions_event_id
+      changes:
+        - createIndex:
+            tableName: meta_ads_command_executions
+            indexName: idx_meta_ads_command_executions_event_id
+            columns:
+              - column:
+                  name: event_id

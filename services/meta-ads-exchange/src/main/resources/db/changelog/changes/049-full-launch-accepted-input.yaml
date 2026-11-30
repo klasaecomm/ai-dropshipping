@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - changeSet:
+      id: 049-full-launch-accepted-input
+      author: codex
+      changes:
+        - sql:
+            sql: ALTER TABLE meta_full_launch_requests ADD COLUMN accepted_input_json text;

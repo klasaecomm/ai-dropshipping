@@ -1,0 +1,56 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004-create-meta-ads-command-executions
+      author: codex
+      changes:
+        - createTable:
+            tableName: meta_ads_command_executions
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: command_id
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_meta_ads_command_executions_command_id
+              - column:
+                  name: command_type
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: result_status
+                  type: varchar(255)
+              - column:
+                  name: result_message
+                  type: varchar(4000)
+              - column:
+                  name: target_id
+                  type: varchar(255)
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: meta_ads_command_executions
+            indexName: idx_meta_ads_command_executions_status
+            columns:
+              - column:
+                  name: status

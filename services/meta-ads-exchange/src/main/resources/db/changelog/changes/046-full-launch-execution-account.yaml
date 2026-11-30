@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 046-full-launch-execution-account
+      author: codex
+      changes:
+        - addColumn:
+            tableName: meta_full_launch_requests
+            columns:
+              - column:
+                  name: execution_meta_account_id
+                  type: varchar(255)

@@ -1,0 +1,12 @@
+.git
+.gradle
+.idea
+build
+*.iml
+*.log
+.env
+.env.*
+docker-compose.override.yml
+docker-compose.*.override.yml
+tmp
+node_modules
